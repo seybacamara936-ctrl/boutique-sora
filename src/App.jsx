@@ -6,6 +6,7 @@ import { CONFIG } from './lib/config'
 import CartDrawer from './components/CartDrawer'
 import Login from './pages/Login'
 import Looks from './pages/Looks'
+import Home from './pages/Home'
 import Shop from './pages/Shop'
 import Favorites from './pages/Favorites'
 import Account from './pages/Account'
@@ -31,7 +32,8 @@ function Layout() {
       <header className="top">
         <NavLink to="/" className="logo">{CONFIG.brand}<small>{CONFIG.sub}</small></NavLink>
         <nav>
-          <NavLink to="/" end>Looks</NavLink>
+          <NavLink to="/" end>Accueil</NavLink>
+          <NavLink to="/looks">Looks</NavLink>
           <NavLink to="/boutique">Boutique</NavLink>
           <NavLink to="/favoris">Favoris</NavLink>
           <NavLink to="/compte">{profile?.full_name?.split(' ')[0] || 'Mon compte'}</NavLink>
@@ -58,7 +60,8 @@ export default function App() {
             <Route path="/connexion" element={<Login />} />
             <Route element={<Protected />}>
               <Route element={<Layout />}>
-                <Route path="/" element={<Looks />} />
+                <Route path="/" element={<Home />} />
+                <Route path="/looks" element={<Looks />} />
                 <Route path="/boutique" element={<Shop />} />
                 <Route path="/produit/:id" element={<Product />} />
                 <Route path="/favoris" element={<Favorites />} />

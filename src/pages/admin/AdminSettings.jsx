@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { supabase, fcfa, errMsg } from '../../lib/supabase'
+import { supabase, fcfa, errMsg, img, uploadPhoto } from '../../lib/supabase'
 import { useShop } from '../../context/ShopContext'
 
 // Zones de livraison, codes promo et paiement en ligne
@@ -8,13 +8,14 @@ export default function AdminSettings() {
   const [zones, setZones] = useState([])
   const [promos, setPromos] = useState([])
   const [online, setOnline] = useState(false)
+  const [home, setHome] = useState(null)
   const [z, setZ] = useState({ name: '', fee: '' })
   const [p, setP] = useState({ code: '', percent: 10, max_uses: '', expires_at: '' })
 
   const load = () => {
     supabase.from('delivery_zones').select('*').order('position').then(({ data }) => setZones(data || []))
     supabase.from('promo_codes').select('*').order('created_at', { ascending: false }).then(({ data }) => setPromos(data || []))
-    supabase.from('shop_settings').select('*').maybeSingle().then(({ data }) => setOnline(!!data?.online_payment))
+    supabase.from('shop_settings').select('*').maybeSingle().then(({ data }) => { setOnline(!!data?.online_payment); setHome(data) })
   }
   useEffect(() => { load() }, [])
 
@@ -39,6 +40,33 @@ export default function AdminSettings() {
 
   return (
     <div className="settings">
+      {home && (
+        <form className="box form" onSubmit={(e) => { e.preventDefault(); run(supabase.from('shop_settings').update({
+          banner_title: home.banner_title, banner_text: home.banner_text, banner_cta: home.banner_cta,
+          banner_link: home.banner_link, banner_image: home.banner_image || null, announcement: home.announcement }).eq('id', 1), 'Page d’accueil mise à jour') }}>
+          <h3>Page d’accueil</h3>
+          <label>Bandeau d’annonce (tout en haut)<input value={home.announcement} onChange={(e) => setHome({ ...home, announcement: e.target.value })} placeholder="ex. -20 % sur les hoodies jusqu’à dimanche" /></label>
+          <label>Grand titre<input value={home.banner_title} onChange={(e) => setHome({ ...home, banner_title: e.target.value })} required /></label>
+          <label>Texte<textarea rows={2} value={home.banner_text} onChange={(e) => setHome({ ...home, banner_text: e.target.value })} /></label>
+          <div className="two">
+            <label>Texte du bouton<input value={home.banner_cta} onChange={(e) => setHome({ ...home, banner_cta: e.target.value })} /></label>
+            <label>Lien du bouton<select value={home.banner_link} onChange={(e) => setHome({ ...home, banner_link: e.target.value })}>
+              {[['/looks', 'Les looks'], ['/boutique', 'Toute la boutique'], ['/boutique?cat=Haut', 'Hauts'], ['/boutique?cat=Bas', 'Bas'], ['/boutique?cat=Chaussures', 'Chaussures']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select></label>
+          </div>
+          <div className="photo-edit">
+            <div className="thumb big" style={{ backgroundImage: home.banner_image ? `url(${img(home.banner_image)})` : 'none' }}>{!home.banner_image && 'Mannequins'}</div>
+            <div className="form">
+              <label className="btn ghost file">Photo de bannière (facultatif)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={async (e) => {
+                try { toast('Envoi…'); const u = await uploadPhoto(e.target.files[0]); setHome((h) => ({ ...h, banner_image: u })); toast('Photo prête, pense à enregistrer') } catch (er) { toast(errMsg(er)) }
+              }} /></label>
+              {home.banner_image && <button type="button" className="link" onClick={() => setHome({ ...home, banner_image: null })}>Revenir aux mannequins</button>}
+            </div>
+          </div>
+          <p className="tiny left">Sans photo, la bannière affiche les mannequins des 3 premiers looks. Les « coups de cœur » se choisissent dans Produits → Modifier.</p>
+          <button className="btn">Enregistrer la page d’accueil</button>
+        </form>
+      )}
       <section className="box">
         <h3>Paiement en ligne (PayDunya)</h3>
         <p className="mute small">Ajoute l’option « Paiement en ligne » (Orange Money, Moov, carte) au moment de commander. Active-le seulement quand tes clés PayDunya sont enregistrées.</p>

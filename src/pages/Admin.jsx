@@ -12,7 +12,7 @@ import { useShop } from '../context/ShopContext'
 import { CATEGORIES, STATUS } from '../lib/config'
 import { dateFr } from './Account'
 
-const EMPTY = { name: '', category: 'Haut', price: '', cost: '', stock: '', sizes: 'S, M, L, XL', image_url: '', description: '', active: true }
+const EMPTY = { name: '', category: 'Haut', price: '', cost: '', stock: '', sizes: 'S, M, L, XL', image_url: '', description: '', active: true, featured: false }
 
 export default function Admin() {
   const { toast } = useShop()
@@ -69,7 +69,7 @@ export default function Admin() {
     const row = {
       name: edit.name.trim(), category: edit.category, price: +edit.price || 0, stock: +edit.stock || 0,
       sizes: edit.sizes.split(',').map((s) => s.trim()).filter(Boolean), image_url: edit.image_url || null, active: edit.active,
-      description: edit.description?.trim() || null,
+      description: edit.description?.trim() || null, featured: !!edit.featured,
     }
     if (!row.name) return toast('Le nom est obligatoire')
     const { data: saved, error } = edit.id
@@ -107,7 +107,7 @@ export default function Admin() {
     <main className="page admin">
       <div className="page-head"><h1>Espace admin</h1></div>
       <div className="tabs">
-        {[['dash', 'Tableau de bord'], ['pos', 'Caisse'], ['orders', `Commandes${stats.pending ? ` (${stats.pending})` : ''}`], ['credits', 'Crédits'], ['expenses', 'Dépenses'], ['products', 'Produits'], ['looks', 'Looks'], ['settings', 'Livraison, promos et paiement']].map(([k, l]) => (
+        {[['dash', 'Tableau de bord'], ['pos', 'Caisse'], ['orders', `Commandes${stats.pending ? ` (${stats.pending})` : ''}`], ['credits', 'Crédits'], ['expenses', 'Dépenses'], ['products', 'Produits'], ['looks', 'Looks'], ['settings', 'Réglages']].map(([k, l]) => (
           <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>
         ))}
       </div>
@@ -156,7 +156,7 @@ export default function Admin() {
             {products.map((p) => (
               <div className={'prow' + (p.active ? '' : ' off')} key={p.id}>
                 <div className="thumb" style={{ backgroundImage: `url(${img(p.image_url)})` }} />
-                <div><b>{p.name}</b><small>{p.category} · {p.sizes.join(' ')}{p.active ? '' : ' · masqué'}</small></div>
+                <div><b>{p.name}</b><small>{p.featured && '★ coup de cœur · '}{p.category} · {p.sizes.join(' ')}{p.active ? '' : ' · masqué'}</small></div>
                 <span>{fcfa(p.price)}<small>{costs[p.id] ? `achat ${fcfa(costs[p.id])} · marge ${Math.round(((p.price - costs[p.id]) / p.price) * 100)} %` : 'prix d’achat manquant'}</small></span>
                 <span className={p.stock <= 5 ? 'warn' : ''}>{p.stock} en stock</span>
                 <div className="prow-act">
@@ -192,6 +192,7 @@ export default function Admin() {
               <label>Tailles (séparées par des virgules)<input value={edit.sizes} onChange={(e) => setEdit({ ...edit, sizes: e.target.value })} /></label>
             </div>
             <label>Description<textarea rows={3} value={edit.description || ''} onChange={(e) => setEdit({ ...edit, description: e.target.value })} placeholder="Matière, coupe, conseils de style…" /></label>
+            <label className="check"><input type="checkbox" checked={!!edit.featured} onChange={(e) => setEdit({ ...edit, featured: e.target.checked })} /> Coup de cœur (affiché sur la page d’accueil)</label>
             <label className="check"><input type="checkbox" checked={edit.active} onChange={(e) => setEdit({ ...edit, active: e.target.checked })} /> Visible dans la boutique</label>
             <button className="btn">Enregistrer</button>
           </form>
