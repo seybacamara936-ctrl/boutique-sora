@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase, img } from '../lib/supabase'
 import ProductCard from '../components/ProductCard'
+import { PRODUCT_SELECT } from '../lib/variants'
 
 // Page d'accueil : bannière (modifiable dans l'admin), vedettes, looks, nouveautés, catégories
 export default function Home() {
@@ -13,9 +14,9 @@ export default function Home() {
 
   useEffect(() => {
     supabase.from('shop_settings').select('*').maybeSingle().then(({ data }) => setS(data || {}))
-    supabase.from('products').select('*, reviews(rating)').eq('active', true).eq('featured', true).order('created_at', { ascending: false }).limit(8)
+    supabase.from('products').select(PRODUCT_SELECT).eq('active', true).eq('featured', true).order('created_at', { ascending: false }).limit(8)
       .then(({ data }) => setFeatured(data || []))
-    supabase.from('products').select('*, reviews(rating)').eq('active', true).order('created_at', { ascending: false }).limit(8)
+    supabase.from('products').select(PRODUCT_SELECT).eq('active', true).order('created_at', { ascending: false }).limit(8)
       .then(({ data }) => {
         setLatest(data || [])
         const seen = {}

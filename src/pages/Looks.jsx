@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { supabase, fcfa, img } from '../lib/supabase'
 import { useShop } from '../context/ShopContext'
 import { CONFIG } from '../lib/config'
-import SizePicker, { midSize } from '../components/SizePicker'
+import SizePicker, { ColorPicker } from '../components/SizePicker'
+import { colorsOf, sizesFor, defaultColor, defaultSize, mainImage } from '../lib/variants'
 
 export default function Looks() {
   const [looks, setLooks] = useState([])
@@ -17,7 +18,7 @@ export default function Looks() {
 
   useEffect(() => {
     supabase.from('looks')
-      .select('id,name,image_url,position,look_items(pin_x,pin_y,position,product:products(*))')
+      .select('id,name,image_url,position,look_items(pin_x,pin_y,position,product:products(*, product_variants(*), product_images(*)))')
       .eq('active', true).order('position')
       .then(({ data }) => setLooks((data || []).map((l) => ({
         ...l, items: l.look_items.filter((x) => x.product?.active).sort((a, b) => a.position - b.position),
@@ -94,10 +95,11 @@ export default function Looks() {
 
   const look = looks[cur]
   if (!looks.length) return <div className="center-load">Chargement des looks…</div>
-  const sizeOf = (p) => sizes[p.id] ?? midSize(p.sizes)
+  const colorOf = (p) => sizes['c' + p.id] ?? defaultColor(p)
+  const sizeOf = (p) => sizes[p.id] ?? defaultSize(p, colorOf(p))
   const sum = look.items.reduce((a, x) => a + x.product.price, 0)
   const addAll = () => {
-    look.items.forEach((x) => addToCart(x.product, sizeOf(x.product), 1, true))
+    look.items.filter((x) => x.product.stock > 0).forEach((x) => addToCart(x.product, sizeOf(x.product), 1, true, colorOf(x.product)))
     toast('Look complet ajouté au sac')
     setTimeout(() => setCartOpen(true), 400)
   }
@@ -152,7 +154,7 @@ export default function Looks() {
         <div className="items">
           {look.items.map(({ product: p }, j) => (
             <div key={p.id} className={'item' + (openItem === j ? ' open hl' : '')}>
-              <div className="thumb" style={{ backgroundImage: `url(${img(p.image_url)})` }}><i>{j + 1}</i></div>
+              <div className="thumb" style={{ backgroundImage: `url(${img(mainImage(p, colorOf(p)))})` }}><i>{j + 1}</i></div>
               <div className="meta">
                 <small>{CONFIG.brand} · {p.category.toUpperCase()}</small>
                 <div>{p.name}</div>
@@ -165,8 +167,9 @@ export default function Looks() {
               {openItem === j && (
                 <div className="sizes">
                   <p>Choisis ta taille</p>
-                  <SizePicker sizes={p.sizes} value={sizeOf(p)} onChange={(s) => setSizes({ ...sizes, [p.id]: s })} />
-                  <button className="btn" disabled={p.stock < 1} onClick={() => { addToCart(p, sizeOf(p)); setOpenItem(-1) }}>
+                  <ColorPicker colors={colorsOf(p)} value={colorOf(p)} onChange={(c) => setSizes({ ...sizes, ['c' + p.id]: c, [p.id]: defaultSize(p, c) })} />
+                  <SizePicker sizes={sizesFor(p, colorOf(p))} value={sizeOf(p)} onChange={(s) => setSizes({ ...sizes, [p.id]: s })} />
+                  <button className="btn" disabled={p.stock < 1} onClick={() => { addToCart(p, sizeOf(p), 1, false, colorOf(p)); setOpenItem(-1) }}>
                     {p.stock < 1 ? 'Épuisé' : 'Ajouter au sac'}
                   </button>
                 </div>

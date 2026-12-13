@@ -4,7 +4,8 @@ import { supabase, fcfa, img, errMsg } from '../lib/supabase'
 import { useShop } from '../context/ShopContext'
 import { useAuth } from '../context/AuthContext'
 import { CONFIG, SIZE_GUIDE } from '../lib/config'
-import SizePicker, { midSize } from '../components/SizePicker'
+import SizePicker, { ColorPicker } from '../components/SizePicker'
+import { PRODUCT_SELECT, colorsOf, sizesFor, defaultColor, defaultSize, imagesFor, variantOf } from '../lib/variants'
 import ProductCard from '../components/ProductCard'
 import Stars, { avg } from '../components/Stars'
 import { dateFr } from './Account'
@@ -19,6 +20,7 @@ export default function Product() {
   const [reviews, setReviews] = useState([])
   const [canReview, setCanReview] = useState(false)
   const [size, setSize] = useState(null)
+  const [color, setColor] = useState(null)
   const [view, setView] = useState(0)
   const [guide, setGuide] = useState(false)
   const [form, setForm] = useState({ rating: 5, comment: '' })
@@ -30,11 +32,12 @@ export default function Product() {
 
   useEffect(() => {
     setP(null); setView(0); window.scrollTo(0, 0)
-    supabase.from('products').select('*').eq('id', id).maybeSingle().then(({ data }) => {
+    supabase.from('products').select(PRODUCT_SELECT).eq('id', id).maybeSingle().then(({ data }) => {
       setP(data || false)
       if (!data) return
-      setSize(midSize(data.sizes))
-      supabase.from('products').select('*, reviews(rating)').eq('active', true).eq('category', data.category).neq('id', data.id).limit(4)
+      const c = defaultColor(data)
+      setColor(c); setSize(defaultSize(data, c))
+      supabase.from('products').select(PRODUCT_SELECT).eq('active', true).eq('category', data.category).neq('id', data.id).limit(4)
         .then(({ data: s }) => setSimilar(s || []))
     })
     supabase.from('look_items').select('look:looks(id,name,image_url,active)').eq('product_id', id)
@@ -46,7 +49,13 @@ export default function Product() {
   if (p === null) return <div className="center-load">Chargement…</div>
   if (p === false) return <main className="page"><div className="empty">Ce produit n’existe plus. <Link to="/boutique">Retour à la boutique</Link></div></main>
 
-  const pics = [p.image_url, ...looks.map((l) => l.image_url)].filter(Boolean)
+  const colors = colorsOf(p)
+  const sizeList = sizesFor(p, color)
+  const v = variantOf(p, color, size)
+  const vstock = v ? v.stock : p.stock
+  const own = imagesFor(p, color)
+  const pics = [...own, ...looks.map((l) => l.image_url)].filter(Boolean)
+  const pickColor = (c) => { setColor(c); setSize(defaultSize(p, c)); setView(0) }
   const mine = reviews.find((r) => r.user_id === user.id)
   const out = p.stock < 1
   const share = `https://wa.me/?text=` + encodeURIComponent(`Regarde ça chez ${CONFIG.brand} : ${p.name} à ${fcfa(p.price)} ${location.href}`)
@@ -67,11 +76,11 @@ export default function Product() {
       <nav className="crumbs"><Link to="/boutique">Boutique</Link> / <span>{p.category}</span></nav>
       <div className="pgrid">
         <div className="gallery">
-          <div className={'gmain' + (view > 0 ? ' look' : '')} style={{ backgroundImage: `url(${img(pics[view])})` }} role="img" aria-label={p.name} />
+          <div className={'gmain' + (view >= own.length ? ' look' : '')} style={{ backgroundImage: `url(${img(pics[view])})` }} role="img" aria-label={p.name} />
           {pics.length > 1 && (
             <div className="gthumbs">
               {pics.map((u, i) => (
-                <button key={u} className={'gthumb' + (i === view ? ' on' : '') + (i > 0 ? ' look' : '')} style={{ backgroundImage: `url(${img(u)})` }} onClick={() => setView(i)} aria-label={i ? 'Vu dans un look' : 'Photo produit'} />
+                <button key={u} className={'gthumb' + (i === view ? ' on' : '') + (i >= own.length ? ' look' : '')} style={{ backgroundImage: `url(${img(u)})` }} onClick={() => setView(i)} aria-label={i >= own.length ? 'Vu dans un look' : `Photo ${i + 1}`} />
               ))}
             </div>
           )}
@@ -87,19 +96,25 @@ export default function Product() {
           </div>
           {p.description && <p className="desc">{p.description}</p>}
 
+          {colors.length > 0 && (
+            <>
+              <div className="sizehead"><span>Couleur : <b>{color}</b></span></div>
+              <ColorPicker colors={colors} value={color} onChange={pickColor} />
+            </>
+          )}
           <div className="sizehead"><span>Taille</span>{SIZE_GUIDE[p.category] && <button className="link" onClick={() => setGuide(!guide)}>{guide ? 'Masquer le guide' : 'Guide des tailles'}</button>}</div>
-          <SizePicker sizes={p.sizes} value={size} onChange={setSize} />
+          <SizePicker sizes={sizeList} value={size} onChange={setSize} />
           {guide && SIZE_GUIDE[p.category] && (
             <table className="guide">
               <thead><tr>{SIZE_GUIDE[p.category].head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
               <tbody>{SIZE_GUIDE[p.category].rows.map((r) => <tr key={r[0]} className={r[0] === size ? 'on' : ''}>{r.map((c, i) => <td key={i}>{c}</td>)}</tr>)}</tbody>
             </table>
           )}
-          <p className={'stockline ' + (out ? 'bad' : p.stock <= 5 ? 'warn' : '')}>
-            {out ? 'Épuisé pour le moment' : p.stock <= 5 ? `Plus que ${p.stock} en stock` : 'En stock · livraison à Bamako'}
+          <p className={'stockline ' + (vstock < 1 ? 'bad' : vstock <= 3 ? 'warn' : '')}>
+            {out ? 'Épuisé pour le moment' : vstock < 1 ? 'Cette taille est épuisée, choisis-en une autre' : vstock <= 3 ? `Plus que ${vstock} dans cette taille` : 'En stock · livraison à Bamako'}
           </p>
           <div className="pactions">
-            <button className="btn" disabled={out} onClick={() => addToCart(p, size)}>{out ? 'Épuisé' : 'Ajouter au sac'}</button>
+            <button className="btn" disabled={out || vstock < 1} onClick={() => addToCart(p, size, 1, false, color)}>{out ? 'Épuisé' : 'Ajouter au sac'}</button>
             <button className={'btn ghost heartbtn' + (favs.has(p.id) ? ' on' : '')} onClick={() => toggleFav(p.id)} aria-label="Favori">♥</button>
           </div>
           <a className="btn ghost" href={share} target="_blank" rel="noopener noreferrer">Partager sur WhatsApp</a>

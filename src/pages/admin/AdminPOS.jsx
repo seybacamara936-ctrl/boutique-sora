@@ -3,6 +3,7 @@ import { supabase, fcfa, img, errMsg } from '../../lib/supabase'
 import { useShop } from '../../context/ShopContext'
 import { downloadInvoice } from '../../lib/invoice'
 import { METHODS } from './PaymentModal'
+import { colorsOf, sizesFor, defaultColor, defaultSize, variantOf, mainImage } from '../../lib/variants'
 
 // Caisse : ventes faites dans la boutique physique (stock et recettes mis à jour)
 export default function AdminPOS({ products, onDone }) {
@@ -20,11 +21,12 @@ export default function AdminPOS({ products, onDone }) {
 
   const add = (p) => {
     if (p.stock < 1) return toast('Épuisé')
-    const size = p.sizes[Math.floor((p.sizes.length - 1) / 2)] || ''
+    const color = defaultColor(p)
+    const size = defaultSize(p, color)
     setLines((l) => {
-      const i = l.findIndex((x) => x.p.id === p.id && x.size === size)
+      const i = l.findIndex((x) => x.p.id === p.id && x.size === size && x.color === color)
       if (i >= 0) return l.map((x, j) => (j === i ? { ...x, qty: x.qty + 1 } : x))
-      return [...l, { p, size, qty: 1 }]
+      return [...l, { p, color, size, qty: 1 }]
     })
   }
   const upd = (i, v) => setLines((l) => l.map((x, j) => (j === i ? { ...x, ...v } : x)).filter((x) => x.qty > 0))
@@ -41,7 +43,7 @@ export default function AdminPOS({ products, onDone }) {
     if (reste > 0 && (!c.name.trim() || !c.phone.trim())) return toast('Vente à crédit : nom et téléphone obligatoires')
     setBusy(true)
     const { data, error } = await supabase.rpc('pos_sale', {
-      p_items: lines.map((x) => ({ product_id: x.p.id, size: x.size, qty: x.qty })),
+      p_items: lines.map((x) => ({ product_id: x.p.id, variant_id: variantOf(x.p, x.color, x.size)?.id ?? null, size: x.size, qty: x.qty })),
       p_customer: c.name, p_phone: c.phone, p_discount: disc, p_paid: paid, p_method: c.method, p_note: c.note,
     })
     setBusy(false)
@@ -50,7 +52,7 @@ export default function AdminPOS({ products, onDone }) {
       id: data.id, created_at: new Date().toISOString(), customer_name: c.name || 'Client comptoir', phone: c.phone || '-',
       address: 'Vente en boutique', delivery_zone: 'Boutique', payment: c.method, paid: data.reste === 0, status: 'livree',
       subtotal: sub, discount: disc, promo_code: disc ? 'remise' : null, delivery_fee: 0, total: data.total,
-      order_items: lines.map((x, i) => ({ id: i, name: x.p.name, size: x.size, qty: x.qty, unit_price: x.p.price })),
+      order_items: lines.map((x, i) => ({ id: i, name: x.p.name, color: x.color, size: x.size, qty: x.qty, unit_price: x.p.price })),
     }
     setReceipt({ ...data, order })
     setLines([]); setC({ name: '', phone: '', discount: '', paid: '', method: METHODS[0], note: '' })
@@ -64,7 +66,7 @@ export default function AdminPOS({ products, onDone }) {
         <div className="pos-grid">
           {list.map((p) => (
             <button key={p.id} className={'pos-item' + (p.stock < 1 ? ' off' : '')} onClick={() => add(p)}>
-              <span className="thumb" style={{ backgroundImage: `url(${img(p.image_url)})` }} />
+              <span className="thumb" style={{ backgroundImage: `url(${img(mainImage(p, defaultColor(p)))})` }} />
               <b>{p.name}</b>
               <small>{fcfa(p.price)} · {p.stock} en stock</small>
             </button>
@@ -76,14 +78,23 @@ export default function AdminPOS({ products, onDone }) {
         <h3>Vente en boutique</h3>
         {!lines.length && <p className="mute small">Touche un article à gauche pour l’ajouter.</p>}
         {lines.map((x, i) => (
-          <div className="pos-line" key={x.p.id + x.size}>
-            <div><b>{x.p.name}</b><small>{fcfa(x.p.price)}</small></div>
-            {x.p.sizes.length > 0 && (
-              <select value={x.size} onChange={(e) => upd(i, { size: e.target.value })} aria-label="Taille">{x.p.sizes.map((s) => <option key={s}>{s}</option>)}</select>
-            )}
+          <div className="pos-line" key={x.p.id + '|' + x.color + '|' + x.size}>
+            <div><b>{x.p.name}</b><small>{fcfa(x.p.price)} · reste {variantOf(x.p, x.color, x.size)?.stock ?? x.p.stock}</small></div>
+            <div className="pos-sel">
+              {colorsOf(x.p).length > 0 && (
+                <select value={x.color} onChange={(e) => upd(i, { color: e.target.value, size: defaultSize(x.p, e.target.value) })} aria-label="Couleur">
+                  {colorsOf(x.p).map((c) => <option key={c.name} disabled={c.stock < 1}>{c.name}</option>)}
+                </select>
+              )}
+              {sizesFor(x.p, x.color).some((s) => s.size) && (
+                <select value={x.size ?? ''} onChange={(e) => upd(i, { size: e.target.value })} aria-label="Taille">
+                  {sizesFor(x.p, x.color).map((s) => <option key={s.size} value={s.size} disabled={s.stock < 1}>{s.size}{s.stock < 1 ? ' (épuisé)' : ''}</option>)}
+                </select>
+              )}
+            </div>
             <div className="qty">
               <button onClick={() => upd(i, { qty: x.qty - 1 })} aria-label="Moins">−</button><span>{x.qty}</span>
-              <button onClick={() => upd(i, { qty: Math.min(x.qty + 1, x.p.stock) })} aria-label="Plus">+</button>
+              <button onClick={() => upd(i, { qty: Math.min(x.qty + 1, variantOf(x.p, x.color, x.size)?.stock ?? x.p.stock) })} aria-label="Plus">+</button>
             </div>
           </div>
         ))}

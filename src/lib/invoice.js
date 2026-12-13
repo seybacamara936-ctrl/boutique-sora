@@ -27,7 +27,7 @@ export async function downloadInvoice(o) {
   autoTable(doc, {
     startY: 76,
     head: [['Article', 'Taille', 'Qté', 'Prix unitaire', 'Total']],
-    body: o.order_items.map((x) => [x.name, x.size || '-', x.qty, fcfa(x.unit_price), fcfa(x.unit_price * x.qty)]),
+    body: o.order_items.map((x) => [x.name + (x.color ? ' · ' + x.color : ''), x.size || '-', x.qty, fcfa(x.unit_price), fcfa(x.unit_price * x.qty)]),
     theme: 'plain',
     styles: { font: 'helvetica', fontSize: 9, textColor: ink, cellPadding: 3 },
     headStyles: { fillColor: [238, 237, 232], fontStyle: 'bold' },
@@ -61,7 +61,7 @@ export async function exportOrders(orders) {
     { type: Number, value: o.id },
     { type: Date, value: new Date(o.created_at), format: 'dd/mm/yyyy hh:mm' },
     { value: o.customer_name }, { value: o.phone }, { value: o.address }, { value: o.delivery_zone || '' },
-    { value: o.order_items.map((x) => `${x.qty} x ${x.name} (${x.size})`).join(', ') },
+    { value: o.order_items.map((x) => `${x.qty} x ${x.name}${x.color ? ' ' + x.color : ''} (${x.size})`).join(', ') },
     { type: Number, value: o.subtotal || o.total }, { type: Number, value: o.discount || 0 },
     { type: Number, value: o.delivery_fee || 0 }, { type: Number, value: o.total },
     { value: o.payment }, { type: Number, value: o.amount_paid || 0 }, { value: STATUS[o.status] }, { value: o.channel === 'magasin' ? 'Boutique' : 'En ligne' },

@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from './AuthContext'
+import { variantOf, mainImage } from '../lib/variants'
 
 const ShopCtx = createContext(null)
 const KEY = 'sora-cart-v1'
@@ -32,14 +33,17 @@ export function ShopProvider({ children }) {
     timer.current = setTimeout(() => setToastMsg(''), 2200)
   }, [])
 
-  // Ligne du panier : { product_id, name, price, image_url, size, qty }
-  const addToCart = useCallback((p, size, qty = 1, quiet = false) => {
+  // Ligne du panier : { product_id, variant_id, name, price, image_url, size, color, qty }
+  const addToCart = useCallback((p, size, qty = 1, quiet = false, color = null) => {
+    const v = variantOf(p, color, size)
+    if (v && v.stock < 1) return toast('Cette taille est épuisée')
     setCart((c) => {
-      const i = c.findIndex((x) => x.product_id === p.id && x.size === size)
-      if (i >= 0) return c.map((x, j) => (j === i ? { ...x, qty: Math.min(20, x.qty + qty) } : x))
-      return [...c, { product_id: p.id, name: p.name, price: p.price, image_url: p.image_url, size, qty }]
+      const i = c.findIndex((x) => x.product_id === p.id && (v ? x.variant_id === v.id : x.size === size))
+      const cap = v ? v.stock : 20
+      if (i >= 0) return c.map((x, j) => (j === i ? { ...x, qty: Math.min(20, cap, x.qty + qty) } : x))
+      return [...c, { product_id: p.id, variant_id: v?.id ?? null, name: p.name, price: p.price, image_url: mainImage(p, color), size, color, qty: Math.min(qty, cap) }]
     })
-    if (!quiet) toast(`${p.name} ajouté · taille ${size}`)
+    if (!quiet) toast(`${p.name} ajouté · ${[color, size && 'taille ' + size].filter(Boolean).join(' · ')}`)
   }, [toast])
 
   const setQty = (i, q) =>

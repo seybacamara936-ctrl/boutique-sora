@@ -4,6 +4,7 @@ import { supabase, fcfa } from '../lib/supabase'
 import { CATEGORIES } from '../lib/config'
 import ProductCard from '../components/ProductCard'
 import { avg } from '../components/Stars'
+import { PRODUCT_SELECT } from '../lib/variants'
 
 const norm = (s) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
 const ORDER = ['XS', 'S', 'M', 'L', 'XL', 'XXL']
@@ -35,7 +36,7 @@ export default function Shop() {
   }
 
   useEffect(() => {
-    supabase.from('products').select('*, reviews(rating)').eq('active', true).order('created_at', { ascending: false })
+    supabase.from('products').select(PRODUCT_SELECT).eq('active', true).order('created_at', { ascending: false })
       .then(({ data }) => setProducts(data || []))
   }, [])
 

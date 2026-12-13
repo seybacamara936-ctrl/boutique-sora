@@ -393,3 +393,43 @@ textarea{font:inherit;font-size:16px;border:1px solid var(--line);border-radius:
 .ftoggle{display:none;width:auto}
 @media(max-width:860px){.shop{grid-template-columns:1fr}.fpanel{display:none;position:static;background:var(--card);padding:16px;border-radius:4px}.fpanel.open{display:grid}.ftoggle{display:flex}}
 @media(max-width:600px){.cats{grid-template-columns:1fr 1fr}.cat span{font-size:13px;left:8px;bottom:8px}}
+
+/* ===== v5 : variantes ===== */
+.colors{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:4px}
+.swatch{width:32px;height:32px;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.15);outline:2px solid transparent;outline-offset:3px;position:relative}
+.swatch.on{outline-color:var(--ink)}
+.swatch.out::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:2px;background:var(--bad);transform:rotate(45deg)}
+.sz button.out{text-decoration:line-through;color:#b9b8b2;background:#f3f2ee;cursor:not-allowed}
+.card-colors{display:flex;gap:5px;margin:2px 0 6px}
+.card-colors i{width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+.card-colors i.on{outline:1px solid var(--ink);outline-offset:2px}
+.card-sizes .colors{margin-bottom:8px}
+.card-sizes .swatch{width:24px;height:24px}
+.pos-sel{display:flex;gap:4px;flex-direction:column}
+.pos-line{grid-template-columns:minmax(0,1fr) 110px auto}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+.pe-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start}
+.pe-photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
+.pe-photo{display:grid;gap:4px}
+.pe-photo .thumb{width:100%;height:auto;aspect-ratio:1}
+.pe-photo select{height:32px;font-size:13px;padding:0 6px}
+.pe-act{display:flex;justify-content:space-between}
+.pe-act button{width:30px;height:28px;border:1px solid var(--line);border-radius:3px;font-size:12px;background:#fff}
+.pe-act .danger{color:var(--bad)}
+.pe-add{aspect-ratio:1;border:1.5px dashed #c9c8c2;border-radius:4px;display:grid;place-items:center;font-size:13px;color:var(--ink);cursor:pointer;position:relative}
+.pe-add input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.pe-var{display:grid;gap:10px;border-top:1px solid var(--line);padding-top:14px}
+.pe-colors{display:flex;flex-wrap:wrap;gap:8px}
+.pe-chip{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:4px 6px 4px 10px;font-size:13px}
+.pe-chip i{width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+.pe-chip input[type=color]{width:26px;height:22px;padding:0;border:0;background:none}
+.pe-chip button{width:22px;height:22px;color:var(--mute)}
+.pe-newcolor{display:grid;grid-template-columns:minmax(0,1fr) 54px auto;gap:8px}
+.pe-newcolor input[type=color]{padding:2px}
+.pe-newcolor .btn{width:auto}
+.chip.small{height:30px;font-size:12px;padding:0 10px;display:inline-flex;align-items:center}
+.stockgrid{border-collapse:collapse;font-size:13px}
+.stockgrid th,.stockgrid td{padding:4px;text-align:center}
+.stockgrid tbody th{text-align:left;font-weight:500;white-space:nowrap;padding-right:10px}
+.stockgrid input{width:64px;height:36px;font-size:14px;text-align:center;padding:0 4px}
+@media(max-width:760px){.pe-grid{grid-template-columns:1fr}}

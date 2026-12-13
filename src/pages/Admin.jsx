@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useCallback } from 'react'
-import { supabase, fcfa, img, errMsg, uploadPhoto } from '../lib/supabase'
+import { supabase, fcfa, img, errMsg } from '../lib/supabase'
 import { downloadInvoice, exportOrders } from '../lib/invoice'
 import AdminLooks from './admin/AdminLooks'
 import AdminSettings from './admin/AdminSettings'
@@ -8,11 +8,12 @@ import AdminPOS from './admin/AdminPOS'
 import AdminCredits from './admin/AdminCredits'
 import AdminExpenses from './admin/AdminExpenses'
 import PaymentModal from './admin/PaymentModal'
+import ProductEditor from './admin/ProductEditor'
+import { colorsOf } from '../lib/variants'
 import { useShop } from '../context/ShopContext'
-import { CATEGORIES, STATUS } from '../lib/config'
+import { STATUS } from '../lib/config'
 import { dateFr } from './Account'
 
-const EMPTY = { name: '', category: 'Haut', price: '', cost: '', stock: '', sizes: 'S, M, L, XL', image_url: '', description: '', active: true, featured: false }
 
 export default function Admin() {
   const { toast } = useShop()
@@ -31,7 +32,7 @@ export default function Admin() {
   const load = useCallback(async () => {
     const [o, p, c, pa, ex, co] = await Promise.all([
       supabase.from('orders').select('*, order_items(*)').order('created_at', { ascending: false }),
-      supabase.from('products').select('*').order('created_at', { ascending: false }),
+      supabase.from('products').select('*, product_variants(*), product_images(*)').order('created_at', { ascending: false }),
       supabase.from('profiles').select('id', { count: 'exact', head: true }),
       supabase.from('payments').select('*').order('created_at', { ascending: false }),
       supabase.from('expenses').select('*').order('spent_on', { ascending: false }),
@@ -62,34 +63,6 @@ export default function Admin() {
     if (error) return toast(errMsg(error))
     setOrders((l) => l.map((x) => (x.id === o.id ? { ...x, status } : x)))
     toast(`Commande n°${o.id} : ${STATUS[status]}`)
-  }
-
-  const saveProduct = async (e) => {
-    e.preventDefault()
-    const row = {
-      name: edit.name.trim(), category: edit.category, price: +edit.price || 0, stock: +edit.stock || 0,
-      sizes: edit.sizes.split(',').map((s) => s.trim()).filter(Boolean), image_url: edit.image_url || null, active: edit.active,
-      description: edit.description?.trim() || null, featured: !!edit.featured,
-    }
-    if (!row.name) return toast('Le nom est obligatoire')
-    const { data: saved, error } = edit.id
-      ? await supabase.from('products').update(row).eq('id', edit.id).select('id').single()
-      : await supabase.from('products').insert(row).select('id').single()
-    if (error) return toast(errMsg(error))
-    const { error: e2 } = await supabase.from('product_costs')
-      .upsert({ product_id: saved.id, cost_price: +edit.cost || 0, updated_at: new Date().toISOString() })
-    if (e2) toast('Prix d’achat non enregistré : ' + errMsg(e2))
-    toast(edit.id ? 'Produit mis à jour' : 'Produit ajouté')
-    setEdit(null); load()
-  }
-
-  const upload = async (file) => {
-    try {
-      toast('Envoi de la photo…')
-      const url = await uploadPhoto(file)
-      setEdit((v) => ({ ...v, image_url: url }))
-      toast('Photo envoyée')
-    } catch (e) { toast(errMsg(e)) }
   }
 
   const del = async (p) => {
@@ -134,7 +107,7 @@ export default function Admin() {
                 <div><b>n°{o.id} · {o.customer_name}</b> <span className={'chan ' + o.channel}>{o.channel === 'magasin' ? 'Boutique' : 'En ligne'}</span><small>{dateFr(o.created_at)} · {o.phone} · {o.delivery_zone ? o.delivery_zone + ' · ' : ''}{o.address} · {o.payment}</small></div>
                 <div className="right"><strong>{fcfa(o.total)}</strong>{o.paid ? <span className="paid">Payée</span> : o.amount_paid > 0 ? <span className="unpaid">Reste {fcfa(o.total - o.amount_paid)}</span> : <span className="unpaid">Non payée</span>}</div>
               </div>
-              <ul className="order-lines">{o.order_items.map((x) => <li key={x.id}>{x.qty} × {x.name} <span className="mute">· taille {x.size} · {fcfa(x.unit_price)}</span></li>)}</ul>
+              <ul className="order-lines">{o.order_items.map((x) => <li key={x.id}>{x.qty} × {x.name} <span className="mute">· {x.color ? x.color + ' · ' : ''}taille {x.size} · {fcfa(x.unit_price)}</span></li>)}</ul>
               {(o.discount > 0 || o.delivery_fee > 0) && <p className="mute small">Sous-total {fcfa(o.subtotal)}{o.discount > 0 && ` · code ${o.promo_code} -${fcfa(o.discount)}`} · livraison {fcfa(o.delivery_fee)}</p>}
               <div className="order-act">
                 <select value={o.status} onChange={(e) => setStatus(o, e.target.value)} aria-label="Statut">
@@ -151,16 +124,18 @@ export default function Admin() {
 
       {tab === 'products' && (
         <>
-          <button className="btn add-btn" onClick={() => setEdit({ ...EMPTY })}>+ Nouveau produit</button>
+          <button className="btn add-btn" onClick={() => setEdit({})}>+ Nouveau produit</button>
           <div className="ptable">
             {products.map((p) => (
               <div className={'prow' + (p.active ? '' : ' off')} key={p.id}>
                 <div className="thumb" style={{ backgroundImage: `url(${img(p.image_url)})` }} />
-                <div><b>{p.name}</b><small>{p.featured && '★ coup de cœur · '}{p.category} · {p.sizes.join(' ')}{p.active ? '' : ' · masqué'}</small></div>
+                <div><b>{p.name}</b><small>{p.featured && '★ coup de cœur · '}{p.category} · {p.sizes.join(' ')}{p.active ? '' : ' · masqué'}</small>
+                  {colorsOf(p).length > 0 && <span className="card-colors">{colorsOf(p).map((c) => <i key={c.name} style={{ background: c.hex }} title={`${c.name} : ${c.stock}`} />)}</span>}
+                  {p.product_variants?.some((v) => v.stock === 0) && <small className="warn">Épuisé en : {p.product_variants.filter((v) => v.stock === 0).map((v) => [v.color, v.size].filter(Boolean).join(' ')).slice(0, 4).join(', ')}{p.product_variants.filter((v) => v.stock === 0).length > 4 ? '…' : ''}</small>}</div>
                 <span>{fcfa(p.price)}<small>{costs[p.id] ? `achat ${fcfa(costs[p.id])} · marge ${Math.round(((p.price - costs[p.id]) / p.price) * 100)} %` : 'prix d’achat manquant'}</small></span>
                 <span className={p.stock <= 5 ? 'warn' : ''}>{p.stock} en stock</span>
                 <div className="prow-act">
-                  <button className="ghost small" onClick={() => setEdit({ ...p, cost: costs[p.id] ?? '', sizes: p.sizes.join(', '), image_url: p.image_url || '', description: p.description || '' })}>Modifier</button>
+                  <button className="ghost small" onClick={() => setEdit(p)}>Modifier</button>
                   <button className="ghost small danger" onClick={() => setConfirmDel(p)}>Supprimer</button>
                 </div>
               </div>
@@ -172,32 +147,7 @@ export default function Admin() {
       {tab === 'looks' && <AdminLooks products={products} />}
       {tab === 'settings' && <AdminSettings />}
 
-      {edit && (
-        <div className="veil on" onClick={(e) => e.target === e.currentTarget && setEdit(null)}>
-          <form className="drawer form" onSubmit={saveProduct}>
-            <div className="mh"><h3>{edit.id ? 'Modifier le produit' : 'Nouveau produit'}</h3><button type="button" className="close" onClick={() => setEdit(null)} aria-label="Fermer">✕</button></div>
-            <div className="photo-edit">
-              <div className="thumb big" style={{ backgroundImage: edit.image_url ? `url(${img(edit.image_url)})` : 'none' }}>{!edit.image_url && 'Pas de photo'}</div>
-              <label className="btn ghost file">Choisir une photo<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => upload(e.target.files[0])} /></label>
-            </div>
-            <label>Nom<input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} required /></label>
-            <div className="two">
-              <label>Catégorie<select value={edit.category} onChange={(e) => setEdit({ ...edit, category: e.target.value })}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></label>
-              <label>Prix de vente (FCFA)<input type="number" min="0" step="500" value={edit.price} onChange={(e) => setEdit({ ...edit, price: e.target.value })} required /></label>
-            </div>
-            <label>Prix d’achat (FCFA) · visible par toi seul<input type="number" min="0" step="100" value={edit.cost} onChange={(e) => setEdit({ ...edit, cost: e.target.value })} placeholder="Ce que l’article t’a coûté, transport compris" /></label>
-            {+edit.price > 0 && +edit.cost > 0 && <p className="tiny left">Marge : {fcfa(edit.price - edit.cost)} par article ({Math.round(((edit.price - edit.cost) / edit.price) * 100)} %)</p>}
-            <div className="two">
-              <label>Stock<input type="number" min="0" value={edit.stock} onChange={(e) => setEdit({ ...edit, stock: e.target.value })} required /></label>
-              <label>Tailles (séparées par des virgules)<input value={edit.sizes} onChange={(e) => setEdit({ ...edit, sizes: e.target.value })} /></label>
-            </div>
-            <label>Description<textarea rows={3} value={edit.description || ''} onChange={(e) => setEdit({ ...edit, description: e.target.value })} placeholder="Matière, coupe, conseils de style…" /></label>
-            <label className="check"><input type="checkbox" checked={!!edit.featured} onChange={(e) => setEdit({ ...edit, featured: e.target.checked })} /> Coup de cœur (affiché sur la page d’accueil)</label>
-            <label className="check"><input type="checkbox" checked={edit.active} onChange={(e) => setEdit({ ...edit, active: e.target.checked })} /> Visible dans la boutique</label>
-            <button className="btn">Enregistrer</button>
-          </form>
-        </div>
-      )}
+      {edit && <ProductEditor product={edit.id ? edit : null} cost={edit.id ? costs[edit.id] : ''} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load() }} />}
 
       {pay && <PaymentModal order={pay} onClose={() => setPay(null)} onDone={() => { setPay(null); load() }} />}
 

@@ -7,7 +7,7 @@ import { CONFIG, PAYMENTS, ONLINE } from '../lib/config'
 export const waOrderLink = (order, lines, c) => {
   const msg =
     `Bonjour ${CONFIG.brand} 👋 Voici ma commande n°${order.id} :\n\n` +
-    lines.map((x) => `• ${x.name} — taille ${x.size} — x${x.qty} — ${fcfa(x.price * x.qty)}`).join('\n') +
+    lines.map((x) => `• ${x.name}${x.color ? ' ' + x.color : ''} — taille ${x.size} — x${x.qty} — ${fcfa(x.price * x.qty)}`).join('\n') +
     (order.discount ? `\n\nCode promo ${c.promo} : -${fcfa(order.discount)}` : '') +
     `\nLivraison (${c.zoneName}) : ${order.delivery_fee ? fcfa(order.delivery_fee) : 'offerte'}` +
     `\nTotal : ${fcfa(order.total)}\n\nNom : ${c.name}\nTéléphone : ${c.phone}\nAdresse : ${c.address}\nPaiement : ${c.payment}`
@@ -62,7 +62,7 @@ export default function CartDrawer() {
     if (!ok) return
     setBusy(true); setErr('')
     const { data, error } = await supabase.rpc('place_order', {
-      p_items: cart.map((x) => ({ product_id: x.product_id, size: x.size, qty: x.qty })),
+      p_items: cart.map((x) => ({ product_id: x.product_id, variant_id: x.variant_id ?? null, size: x.size, qty: x.qty })),
       p_name: c.name, p_phone: c.phone, p_address: c.address, p_payment: c.payment,
       p_zone_id: zone.id, p_promo: promo.code || null,
     })
@@ -107,11 +107,11 @@ export default function CartDrawer() {
           <>
             <div className="lines">
               {cart.map((x, i) => (
-                <div className="bl" key={x.product_id + x.size}>
+                <div className="bl" key={x.product_id + "-" + (x.variant_id ?? x.size)}>
                   <div className="thumb" style={{ backgroundImage: `url(${img(x.image_url)})` }} />
                   <div>
                     {x.name}
-                    <small>Taille {x.size} · {fcfa(x.price)}</small>
+                    <small>{x.color ? `${x.color} · ` : ''}Taille {x.size} · {fcfa(x.price)}</small>
                     <div className="qty">
                       <button onClick={() => setQty(i, x.qty - 1)} aria-label="Moins">−</button>
                       <span>{x.qty}</span>

@@ -73,7 +73,7 @@ export default function Account() {
               <Steps status={o.status} />
               <ul className="order-lines">
                 {o.order_items.map((x) => (
-                  <li key={x.id}>{x.qty} × {x.name} <span className="mute">· taille {x.size}</span>
+                  <li key={x.id}>{x.qty} × {x.name} <span className="mute">· {x.color ? x.color + ' · ' : ''}taille {x.size}</span>
                     {o.status === 'livree' && x.product_id && <> · <Link to={`/produit/${x.product_id}#avis`}>Noter ★</Link></>}
                   </li>
                 ))}

@@ -3,13 +3,14 @@ import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useShop } from '../context/ShopContext'
 import ProductCard from '../components/ProductCard'
+import { PRODUCT_SELECT } from '../lib/variants'
 
 export default function Favorites() {
   const { favs } = useShop()
   const [products, setProducts] = useState(null)
 
   useEffect(() => {
-    supabase.from('favorites').select('created_at, product:products(*, reviews(rating))').order('created_at', { ascending: false })
+    supabase.from('favorites').select(`created_at, product:products(${PRODUCT_SELECT})`).order('created_at', { ascending: false })
       .then(({ data }) => setProducts((data || []).map((f) => f.product).filter(Boolean)))
   }, [])
 
