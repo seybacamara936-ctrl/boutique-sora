@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { HashRouter, Routes, Route, Navigate, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { ShopProvider, useShop } from './context/ShopContext'
@@ -8,7 +9,8 @@ import Looks from './pages/Looks'
 import Shop from './pages/Shop'
 import Favorites from './pages/Favorites'
 import Account from './pages/Account'
-import Admin from './pages/Admin'
+const Admin = lazy(() => import('./pages/Admin'))
+const Product = lazy(() => import('./pages/Product'))
 
 // Bloque l'accès au site tant qu'on n'est pas connecté
 function Protected({ admin = false }) {
@@ -41,7 +43,7 @@ function Layout() {
           <button className="ghost small out" onClick={signOut}>Déconnexion</button>
         </nav>
       </header>
-      <Outlet />
+      <Suspense fallback={<div className="center-load">Chargement…</div>}><Outlet /></Suspense>
       <CartDrawer />
     </div>
   )
@@ -58,6 +60,7 @@ export default function App() {
               <Route element={<Layout />}>
                 <Route path="/" element={<Looks />} />
                 <Route path="/boutique" element={<Shop />} />
+                <Route path="/produit/:id" element={<Product />} />
                 <Route path="/favoris" element={<Favorites />} />
                 <Route path="/compte" element={<Account />} />
                 <Route element={<Protected admin />}>

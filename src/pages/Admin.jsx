@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState, useCallback } from 'react'
-import { supabase, fcfa, img, errMsg } from '../lib/supabase'
+import { supabase, fcfa, img, errMsg, uploadPhoto } from '../lib/supabase'
+import { downloadInvoice, exportOrders } from '../lib/invoice'
+import AdminLooks from './admin/AdminLooks'
+import AdminSettings from './admin/AdminSettings'
 import { useShop } from '../context/ShopContext'
 import { CATEGORIES, STATUS } from '../lib/config'
 import { dateFr } from './Account'
 
-const EMPTY = { name: '', category: 'Haut', price: '', stock: '', sizes: 'S, M, L, XL', image_url: '', active: true }
+const EMPTY = { name: '', category: 'Haut', price: '', stock: '', sizes: 'S, M, L, XL', image_url: '', description: '', active: true }
 
 export default function Admin() {
   const { toast } = useShop()
@@ -63,6 +66,7 @@ export default function Admin() {
     const row = {
       name: edit.name.trim(), category: edit.category, price: +edit.price || 0, stock: +edit.stock || 0,
       sizes: edit.sizes.split(',').map((s) => s.trim()).filter(Boolean), image_url: edit.image_url || null, active: edit.active,
+      description: edit.description?.trim() || null,
     }
     if (!row.name) return toast('Le nom est obligatoire')
     const { error } = edit.id
@@ -74,15 +78,20 @@ export default function Admin() {
   }
 
   const upload = async (file) => {
-    if (!file) return
-    if (file.size > 5e6) return toast('Photo trop lourde (5 Mo max)')
-    const path = `${Date.now()}-${file.name.replace(/[^\w.-]/g, '_')}`
-    toast('Envoi de la photo…')
-    const { error } = await supabase.storage.from('produits').upload(path, file, { contentType: file.type })
+    try {
+      toast('Envoi de la photo…')
+      const url = await uploadPhoto(file)
+      setEdit((v) => ({ ...v, image_url: url }))
+      toast('Photo envoyée')
+    } catch (e) { toast(errMsg(e)) }
+  }
+
+  const togglePaid = async (o) => {
+    const v = { paid: !o.paid, paid_at: !o.paid ? new Date().toISOString() : null }
+    const { error } = await supabase.from('orders').update(v).eq('id', o.id)
     if (error) return toast(errMsg(error))
-    const { data } = supabase.storage.from('produits').getPublicUrl(path)
-    setEdit((v) => ({ ...v, image_url: data.publicUrl }))
-    toast('Photo envoyée')
+    setOrders((l) => l.map((x) => (x.id === o.id ? { ...x, ...v } : x)))
+    toast(v.paid ? `Commande n°${o.id} marquée payée` : 'Paiement retiré')
   }
 
   const del = async (p) => {
@@ -100,7 +109,7 @@ export default function Admin() {
     <main className="page admin">
       <div className="page-head"><h1>Espace admin</h1></div>
       <div className="tabs">
-        {[['dash', 'Tableau de bord'], ['orders', `Commandes${stats.pending ? ` (${stats.pending})` : ''}`], ['products', 'Produits']].map(([k, l]) => (
+        {[['dash', 'Tableau de bord'], ['orders', `Commandes${stats.pending ? ` (${stats.pending})` : ''}`], ['products', 'Produits'], ['looks', 'Looks'], ['settings', 'Livraison, promos et paiement']].map(([k, l]) => (
           <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>
         ))}
       </div>
@@ -139,18 +148,22 @@ export default function Admin() {
               </button>
             ))}
           </div>
+          <button className="btn ghost add-btn" onClick={() => exportOrders(shown).catch((e) => toast(errMsg(e)))} disabled={!shown.length}>Exporter ces commandes (Excel)</button>
           {!shown.length && <div className="empty">Aucune commande ici.</div>}
           {shown.map((o) => (
             <div className="box order" key={o.id}>
               <div className="order-top">
-                <div><b>n°{o.id} · {o.customer_name}</b><small>{dateFr(o.created_at)} · {o.phone} · {o.address} · {o.payment}</small></div>
-                <strong>{fcfa(o.total)}</strong>
+                <div><b>n°{o.id} · {o.customer_name}</b><small>{dateFr(o.created_at)} · {o.phone} · {o.delivery_zone ? o.delivery_zone + ' · ' : ''}{o.address} · {o.payment}</small></div>
+                <div className="right"><strong>{fcfa(o.total)}</strong>{o.paid ? <span className="paid">Payée</span> : <span className="unpaid">Non payée</span>}</div>
               </div>
               <ul className="order-lines">{o.order_items.map((x) => <li key={x.id}>{x.qty} × {x.name} <span className="mute">· taille {x.size} · {fcfa(x.unit_price)}</span></li>)}</ul>
+              {(o.discount > 0 || o.delivery_fee > 0) && <p className="mute small">Sous-total {fcfa(o.subtotal)}{o.discount > 0 && ` · code ${o.promo_code} -${fcfa(o.discount)}`} · livraison {fcfa(o.delivery_fee)}</p>}
               <div className="order-act">
                 <select value={o.status} onChange={(e) => setStatus(o, e.target.value)} aria-label="Statut">
                   {Object.entries(STATUS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                 </select>
+                <button className="btn ghost" onClick={() => togglePaid(o)}>{o.paid ? 'Annuler « payée »' : 'Marquer payée'}</button>
+                <button className="btn ghost" onClick={() => downloadInvoice(o)}>Facture PDF</button>
                 <a className="btn ghost" href={waClient(o)} target="_blank" rel="noopener noreferrer">Écrire au client sur WhatsApp</a>
               </div>
             </div>
@@ -169,7 +182,7 @@ export default function Admin() {
                 <span>{fcfa(p.price)}</span>
                 <span className={p.stock <= 5 ? 'warn' : ''}>{p.stock} en stock</span>
                 <div className="prow-act">
-                  <button className="ghost small" onClick={() => setEdit({ ...p, sizes: p.sizes.join(', '), image_url: p.image_url || '' })}>Modifier</button>
+                  <button className="ghost small" onClick={() => setEdit({ ...p, sizes: p.sizes.join(', '), image_url: p.image_url || '', description: p.description || '' })}>Modifier</button>
                   <button className="ghost small danger" onClick={() => setConfirmDel(p)}>Supprimer</button>
                 </div>
               </div>
@@ -177,6 +190,9 @@ export default function Admin() {
           </div>
         </>
       )}
+
+      {tab === 'looks' && <AdminLooks products={products} />}
+      {tab === 'settings' && <AdminSettings />}
 
       {edit && (
         <div className="veil on" onClick={(e) => e.target === e.currentTarget && setEdit(null)}>
@@ -195,6 +211,7 @@ export default function Admin() {
               <label>Stock<input type="number" min="0" value={edit.stock} onChange={(e) => setEdit({ ...edit, stock: e.target.value })} required /></label>
               <label>Tailles (séparées par des virgules)<input value={edit.sizes} onChange={(e) => setEdit({ ...edit, sizes: e.target.value })} /></label>
             </div>
+            <label>Description<textarea rows={3} value={edit.description || ''} onChange={(e) => setEdit({ ...edit, description: e.target.value })} placeholder="Matière, coupe, conseils de style…" /></label>
             <label className="check"><input type="checkbox" checked={edit.active} onChange={(e) => setEdit({ ...edit, active: e.target.checked })} /> Visible dans la boutique</label>
             <button className="btn">Enregistrer</button>
           </form>

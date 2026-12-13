@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
+import { downloadInvoice } from '../lib/invoice'
 import { supabase, fcfa, errMsg } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { useShop } from '../context/ShopContext'
@@ -22,6 +24,7 @@ export default function Account() {
   const [f, setF] = useState({ full_name: '', phone: '', address: '' })
   const [orders, setOrders] = useState(null)
   const [busy, setBusy] = useState(false)
+  const back = new URLSearchParams(useLocation().search).get('paiement')
 
   useEffect(() => {
     if (profile) setF({ full_name: profile.full_name || '', phone: profile.phone || '', address: profile.address || '' })
@@ -46,6 +49,8 @@ export default function Account() {
   return (
     <main className="page account">
       <div className="page-head"><h1>Mon compte</h1><p className="mute">{user.email} · <button className="link" onClick={signOut}>Déconnexion</button></p></div>
+      {back === 'ok' && <div className="alert ok banner">Merci ! Ton paiement est en cours de vérification. Ta commande passera en « Confirmée » dès que PayDunya l’aura validé.</div>}
+      {back === 'annule' && <div className="alert err banner">Paiement annulé. Ta commande est gardée : tu peux payer à la livraison ou nous écrire sur WhatsApp.</div>}
       <div className="acc-grid">
         <form className="box form" onSubmit={save}>
           <h3>Mes informations</h3>
@@ -62,13 +67,21 @@ export default function Account() {
           ) : orders.map((o) => (
             <div className="box order" key={o.id}>
               <div className="order-top">
-                <div><b>Commande n°{o.id}</b><small>{dateFr(o.created_at)} · {o.payment}</small></div>
-                <strong>{fcfa(o.total)}</strong>
+                <div><b>Commande n°{o.id}</b><small>{dateFr(o.created_at)} · {o.payment}{o.delivery_zone ? ` · ${o.delivery_zone}` : ''}</small></div>
+                <div className="right"><strong>{fcfa(o.total)}</strong>{o.paid && <span className="paid">Payée</span>}</div>
               </div>
               <Steps status={o.status} />
               <ul className="order-lines">
-                {o.order_items.map((x) => <li key={x.id}>{x.qty} × {x.name} <span className="mute">· taille {x.size}</span></li>)}
+                {o.order_items.map((x) => (
+                  <li key={x.id}>{x.qty} × {x.name} <span className="mute">· taille {x.size}</span>
+                    {o.status === 'livree' && x.product_id && <> · <Link to={`/produit/${x.product_id}#avis`}>Noter ★</Link></>}
+                  </li>
+                ))}
               </ul>
+              {(o.discount > 0 || o.delivery_fee > 0) && (
+                <p className="mute small">Sous-total {fcfa(o.subtotal)}{o.discount > 0 && ` · code ${o.promo_code} -${fcfa(o.discount)}`} · livraison {o.delivery_fee ? fcfa(o.delivery_fee) : 'offerte'}</p>
+              )}
+              <button className="ghost small" onClick={() => downloadInvoice(o)}>Télécharger la facture (PDF)</button>
             </div>
           ))}
         </section>

@@ -9,7 +9,7 @@ export default function Favorites() {
   const [products, setProducts] = useState(null)
 
   useEffect(() => {
-    supabase.from('favorites').select('created_at, product:products(*)').order('created_at', { ascending: false })
+    supabase.from('favorites').select('created_at, product:products(*, reviews(rating))').order('created_at', { ascending: false })
       .then(({ data }) => setProducts((data || []).map((f) => f.product).filter(Boolean)))
   }, [])
 

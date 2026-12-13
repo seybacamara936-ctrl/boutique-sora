@@ -20,3 +20,13 @@ export const errMsg = (e) => {
   if (/rate limit/i.test(m)) return 'Trop de tentatives. Réessaie dans quelques minutes.'
   return m
 }
+
+// Envoie une photo dans le stockage « produits » et renvoie son lien public
+export async function uploadPhoto(file) {
+  if (!file) throw new Error('Aucun fichier')
+  if (file.size > 6e6) throw new Error('Photo trop lourde (6 Mo max)')
+  const path = `${Date.now()}-${file.name.replace(/[^\w.-]/g, '_')}`
+  const { error } = await supabase.storage.from('produits').upload(path, file, { contentType: file.type })
+  if (error) throw error
+  return supabase.storage.from('produits').getPublicUrl(path).data.publicUrl
+}

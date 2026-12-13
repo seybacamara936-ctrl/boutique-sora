@@ -10,7 +10,7 @@ export default function Shop() {
   const [sort, setSort] = useState('new')
 
   useEffect(() => {
-    supabase.from('products').select('*').eq('active', true).order('created_at', { ascending: false })
+    supabase.from('products').select('*, reviews(rating)').eq('active', true).order('created_at', { ascending: false })
       .then(({ data }) => setProducts(data || []))
   }, [])
 
