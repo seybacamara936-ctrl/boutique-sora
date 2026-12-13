@@ -3,11 +3,16 @@ import { supabase, fcfa, img, errMsg, uploadPhoto } from '../lib/supabase'
 import { downloadInvoice, exportOrders } from '../lib/invoice'
 import AdminLooks from './admin/AdminLooks'
 import AdminSettings from './admin/AdminSettings'
+import AdminDashboard from './admin/AdminDashboard'
+import AdminPOS from './admin/AdminPOS'
+import AdminCredits from './admin/AdminCredits'
+import AdminExpenses from './admin/AdminExpenses'
+import PaymentModal from './admin/PaymentModal'
 import { useShop } from '../context/ShopContext'
 import { CATEGORIES, STATUS } from '../lib/config'
 import { dateFr } from './Account'
 
-const EMPTY = { name: '', category: 'Haut', price: '', stock: '', sizes: 'S, M, L, XL', image_url: '', description: '', active: true }
+const EMPTY = { name: '', category: 'Haut', price: '', cost: '', stock: '', sizes: 'S, M, L, XL', image_url: '', description: '', active: true }
 
 export default function Admin() {
   const { toast } = useShop()
@@ -18,14 +23,23 @@ export default function Admin() {
   const [filter, setFilter] = useState('tout')
   const [edit, setEdit] = useState(null) // produit en cours d'édition
   const [confirmDel, setConfirmDel] = useState(null)
+  const [payments, setPayments] = useState([])
+  const [expenses, setExpenses] = useState([])
+  const [costs, setCosts] = useState({}) // product_id -> prix d'achat
+  const [pay, setPay] = useState(null)
 
   const load = useCallback(async () => {
-    const [o, p, c] = await Promise.all([
+    const [o, p, c, pa, ex, co] = await Promise.all([
       supabase.from('orders').select('*, order_items(*)').order('created_at', { ascending: false }),
       supabase.from('products').select('*').order('created_at', { ascending: false }),
       supabase.from('profiles').select('id', { count: 'exact', head: true }),
+      supabase.from('payments').select('*').order('created_at', { ascending: false }),
+      supabase.from('expenses').select('*').order('spent_on', { ascending: false }),
+      supabase.from('product_costs').select('*'),
     ])
     setOrders(o.data || []); setProducts(p.data || []); setClients(c.count || 0)
+    setPayments(pa.data || []); setExpenses(ex.data || [])
+    setCosts(Object.fromEntries((co.data || []).map((x) => [x.product_id, x.cost_price])))
   }, [])
 
   useEffect(() => { load() }, [load])
@@ -41,18 +55,7 @@ export default function Admin() {
     return () => { supabase.removeChannel(ch) }
   }, [load, toast])
 
-  const stats = useMemo(() => {
-    const valid = orders.filter((o) => o.status !== 'annulee')
-    const top = {}
-    valid.forEach((o) => o.order_items.forEach((x) => { top[x.name] = (top[x.name] || 0) + x.qty }))
-    return {
-      ca: valid.reduce((a, o) => a + o.total, 0),
-      pending: orders.filter((o) => o.status === 'en_attente').length,
-      count: orders.length,
-      top: Object.entries(top).sort((a, b) => b[1] - a[1]).slice(0, 5),
-      low: products.filter((p) => p.active && p.stock <= 5),
-    }
-  }, [orders, products])
+  const stats = useMemo(() => ({ pending: orders.filter((o) => o.status === 'en_attente').length }), [orders])
 
   const setStatus = async (o, status) => {
     const { error } = await supabase.from('orders').update({ status }).eq('id', o.id)
@@ -69,10 +72,13 @@ export default function Admin() {
       description: edit.description?.trim() || null,
     }
     if (!row.name) return toast('Le nom est obligatoire')
-    const { error } = edit.id
-      ? await supabase.from('products').update(row).eq('id', edit.id)
-      : await supabase.from('products').insert(row)
+    const { data: saved, error } = edit.id
+      ? await supabase.from('products').update(row).eq('id', edit.id).select('id').single()
+      : await supabase.from('products').insert(row).select('id').single()
     if (error) return toast(errMsg(error))
+    const { error: e2 } = await supabase.from('product_costs')
+      .upsert({ product_id: saved.id, cost_price: +edit.cost || 0, updated_at: new Date().toISOString() })
+    if (e2) toast('Prix d’achat non enregistré : ' + errMsg(e2))
     toast(edit.id ? 'Produit mis à jour' : 'Produit ajouté')
     setEdit(null); load()
   }
@@ -84,14 +90,6 @@ export default function Admin() {
       setEdit((v) => ({ ...v, image_url: url }))
       toast('Photo envoyée')
     } catch (e) { toast(errMsg(e)) }
-  }
-
-  const togglePaid = async (o) => {
-    const v = { paid: !o.paid, paid_at: !o.paid ? new Date().toISOString() : null }
-    const { error } = await supabase.from('orders').update(v).eq('id', o.id)
-    if (error) return toast(errMsg(error))
-    setOrders((l) => l.map((x) => (x.id === o.id ? { ...x, ...v } : x)))
-    toast(v.paid ? `Commande n°${o.id} marquée payée` : 'Paiement retiré')
   }
 
   const del = async (p) => {
@@ -109,35 +107,15 @@ export default function Admin() {
     <main className="page admin">
       <div className="page-head"><h1>Espace admin</h1></div>
       <div className="tabs">
-        {[['dash', 'Tableau de bord'], ['orders', `Commandes${stats.pending ? ` (${stats.pending})` : ''}`], ['products', 'Produits'], ['looks', 'Looks'], ['settings', 'Livraison, promos et paiement']].map(([k, l]) => (
+        {[['dash', 'Tableau de bord'], ['pos', 'Caisse'], ['orders', `Commandes${stats.pending ? ` (${stats.pending})` : ''}`], ['credits', 'Crédits'], ['expenses', 'Dépenses'], ['products', 'Produits'], ['looks', 'Looks'], ['settings', 'Livraison, promos et paiement']].map(([k, l]) => (
           <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>
         ))}
       </div>
 
-      {tab === 'dash' && (
-        <>
-          <div className="kpis">
-            <div className="kpi"><small>Chiffre d’affaires</small><b>{fcfa(stats.ca)}</b><span>hors commandes annulées</span></div>
-            <div className="kpi"><small>Commandes</small><b>{stats.count}</b><span>{stats.pending} en attente</span></div>
-            <div className="kpi"><small>Clients inscrits</small><b>{clients}</b><span>comptes créés</span></div>
-            <div className="kpi"><small>Stock faible</small><b>{stats.low.length}</b><span>articles à 5 ou moins</span></div>
-          </div>
-          <div className="acc-grid">
-            <section className="box">
-              <h3>Articles les plus vendus</h3>
-              {!stats.top.length ? <p className="mute">Pas encore de ventes.</p> : stats.top.map(([n, q]) => (
-                <div className="bar" key={n}><span>{n}</span><i style={{ width: (q / stats.top[0][1]) * 100 + '%' }} /><b>{q}</b></div>
-              ))}
-            </section>
-            <section className="box">
-              <h3>À réapprovisionner</h3>
-              {!stats.low.length ? <p className="mute">Tout est en stock.</p> : stats.low.map((p) => (
-                <div className="lowrow" key={p.id}><span>{p.name}</span><b className={p.stock ? 'warn' : 'bad'}>{p.stock} en stock</b></div>
-              ))}
-            </section>
-          </div>
-        </>
-      )}
+      {tab === 'dash' && <AdminDashboard orders={orders} payments={payments} expenses={expenses} costs={costs} products={products} clients={clients} />}
+      {tab === 'pos' && <AdminPOS products={products.filter((p) => p.active)} onDone={load} />}
+      {tab === 'credits' && <AdminCredits orders={orders} onChange={load} />}
+      {tab === 'expenses' && <AdminExpenses expenses={expenses} onChange={load} />}
 
       {tab === 'orders' && (
         <>
@@ -153,8 +131,8 @@ export default function Admin() {
           {shown.map((o) => (
             <div className="box order" key={o.id}>
               <div className="order-top">
-                <div><b>n°{o.id} · {o.customer_name}</b><small>{dateFr(o.created_at)} · {o.phone} · {o.delivery_zone ? o.delivery_zone + ' · ' : ''}{o.address} · {o.payment}</small></div>
-                <div className="right"><strong>{fcfa(o.total)}</strong>{o.paid ? <span className="paid">Payée</span> : <span className="unpaid">Non payée</span>}</div>
+                <div><b>n°{o.id} · {o.customer_name}</b> <span className={'chan ' + o.channel}>{o.channel === 'magasin' ? 'Boutique' : 'En ligne'}</span><small>{dateFr(o.created_at)} · {o.phone} · {o.delivery_zone ? o.delivery_zone + ' · ' : ''}{o.address} · {o.payment}</small></div>
+                <div className="right"><strong>{fcfa(o.total)}</strong>{o.paid ? <span className="paid">Payée</span> : o.amount_paid > 0 ? <span className="unpaid">Reste {fcfa(o.total - o.amount_paid)}</span> : <span className="unpaid">Non payée</span>}</div>
               </div>
               <ul className="order-lines">{o.order_items.map((x) => <li key={x.id}>{x.qty} × {x.name} <span className="mute">· taille {x.size} · {fcfa(x.unit_price)}</span></li>)}</ul>
               {(o.discount > 0 || o.delivery_fee > 0) && <p className="mute small">Sous-total {fcfa(o.subtotal)}{o.discount > 0 && ` · code ${o.promo_code} -${fcfa(o.discount)}`} · livraison {fcfa(o.delivery_fee)}</p>}
@@ -162,7 +140,7 @@ export default function Admin() {
                 <select value={o.status} onChange={(e) => setStatus(o, e.target.value)} aria-label="Statut">
                   {Object.entries(STATUS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                 </select>
-                <button className="btn ghost" onClick={() => togglePaid(o)}>{o.paid ? 'Annuler « payée »' : 'Marquer payée'}</button>
+                {!o.paid && o.status !== 'annulee' && <button className="btn ghost" onClick={() => setPay(o)}>Encaisser</button>}
                 <button className="btn ghost" onClick={() => downloadInvoice(o)}>Facture PDF</button>
                 <a className="btn ghost" href={waClient(o)} target="_blank" rel="noopener noreferrer">Écrire au client sur WhatsApp</a>
               </div>
@@ -179,10 +157,10 @@ export default function Admin() {
               <div className={'prow' + (p.active ? '' : ' off')} key={p.id}>
                 <div className="thumb" style={{ backgroundImage: `url(${img(p.image_url)})` }} />
                 <div><b>{p.name}</b><small>{p.category} · {p.sizes.join(' ')}{p.active ? '' : ' · masqué'}</small></div>
-                <span>{fcfa(p.price)}</span>
+                <span>{fcfa(p.price)}<small>{costs[p.id] ? `achat ${fcfa(costs[p.id])} · marge ${Math.round(((p.price - costs[p.id]) / p.price) * 100)} %` : 'prix d’achat manquant'}</small></span>
                 <span className={p.stock <= 5 ? 'warn' : ''}>{p.stock} en stock</span>
                 <div className="prow-act">
-                  <button className="ghost small" onClick={() => setEdit({ ...p, sizes: p.sizes.join(', '), image_url: p.image_url || '', description: p.description || '' })}>Modifier</button>
+                  <button className="ghost small" onClick={() => setEdit({ ...p, cost: costs[p.id] ?? '', sizes: p.sizes.join(', '), image_url: p.image_url || '', description: p.description || '' })}>Modifier</button>
                   <button className="ghost small danger" onClick={() => setConfirmDel(p)}>Supprimer</button>
                 </div>
               </div>
@@ -205,8 +183,10 @@ export default function Admin() {
             <label>Nom<input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} required /></label>
             <div className="two">
               <label>Catégorie<select value={edit.category} onChange={(e) => setEdit({ ...edit, category: e.target.value })}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></label>
-              <label>Prix (FCFA)<input type="number" min="0" step="500" value={edit.price} onChange={(e) => setEdit({ ...edit, price: e.target.value })} required /></label>
+              <label>Prix de vente (FCFA)<input type="number" min="0" step="500" value={edit.price} onChange={(e) => setEdit({ ...edit, price: e.target.value })} required /></label>
             </div>
+            <label>Prix d’achat (FCFA) · visible par toi seul<input type="number" min="0" step="100" value={edit.cost} onChange={(e) => setEdit({ ...edit, cost: e.target.value })} placeholder="Ce que l’article t’a coûté, transport compris" /></label>
+            {+edit.price > 0 && +edit.cost > 0 && <p className="tiny left">Marge : {fcfa(edit.price - edit.cost)} par article ({Math.round(((edit.price - edit.cost) / edit.price) * 100)} %)</p>}
             <div className="two">
               <label>Stock<input type="number" min="0" value={edit.stock} onChange={(e) => setEdit({ ...edit, stock: e.target.value })} required /></label>
               <label>Tailles (séparées par des virgules)<input value={edit.sizes} onChange={(e) => setEdit({ ...edit, sizes: e.target.value })} /></label>
@@ -217,6 +197,8 @@ export default function Admin() {
           </form>
         </div>
       )}
+
+      {pay && <PaymentModal order={pay} onClose={() => setPay(null)} onDone={() => { setPay(null); load() }} />}
 
       {confirmDel && (
         <div className="veil on">

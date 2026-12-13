@@ -41,8 +41,9 @@ export async function downloadInvoice(o) {
     doc.text(label, 140, y, { align: 'right' }); doc.text(val, 190, y, { align: 'right' }); y += bold ? 9 : 6
   }
   row('Sous-total', fcfa(o.subtotal || o.total))
-  if (o.discount) row(`Code promo ${o.promo_code || ''}`, '- ' + fcfa(o.discount))
-  row('Livraison', o.delivery_fee ? fcfa(o.delivery_fee) : 'Offerte')
+  if (o.discount) row(o.promo_code && o.promo_code !== 'remise' ? `Code promo ${o.promo_code}` : 'Remise', '- ' + fcfa(o.discount))
+  if (o.amount_paid > 0 && o.amount_paid < o.total) { row('Déjà payé', fcfa(o.amount_paid)); row('Reste à payer', fcfa(o.total - o.amount_paid)) }
+  if (o.channel !== 'magasin' && o.delivery_zone !== 'Boutique') row('Livraison', o.delivery_fee ? fcfa(o.delivery_fee) : 'Offerte')
   doc.line(110, y - 3, 190, y - 3); y += 3
   row('Total', fcfa(o.total), true)
 
@@ -55,7 +56,7 @@ export async function downloadInvoice(o) {
 export async function exportOrders(orders) {
   const { default: writeXlsxFile } = await import('write-excel-file/browser')
   const H = (v) => ({ value: v, fontWeight: 'bold' })
-  const rows = [[H('N°'), H('Date'), H('Client'), H('Téléphone'), H('Adresse'), H('Zone'), H('Articles'), H('Sous-total'), H('Remise'), H('Livraison'), H('Total'), H('Paiement'), H('Payé'), H('Statut')]]
+  const rows = [[H('N°'), H('Date'), H('Client'), H('Téléphone'), H('Adresse'), H('Zone'), H('Articles'), H('Sous-total'), H('Remise'), H('Livraison'), H('Total'), H('Paiement'), H('Encaissé'), H('Statut'), H('Canal')]]
   orders.forEach((o) => rows.push([
     { type: Number, value: o.id },
     { type: Date, value: new Date(o.created_at), format: 'dd/mm/yyyy hh:mm' },
@@ -63,10 +64,10 @@ export async function exportOrders(orders) {
     { value: o.order_items.map((x) => `${x.qty} x ${x.name} (${x.size})`).join(', ') },
     { type: Number, value: o.subtotal || o.total }, { type: Number, value: o.discount || 0 },
     { type: Number, value: o.delivery_fee || 0 }, { type: Number, value: o.total },
-    { value: o.payment }, { value: o.paid ? 'Oui' : 'Non' }, { value: STATUS[o.status] },
+    { value: o.payment }, { type: Number, value: o.amount_paid || 0 }, { value: STATUS[o.status] }, { value: o.channel === 'magasin' ? 'Boutique' : 'En ligne' },
   ]))
   await writeXlsxFile(rows, {
     fileName: `commandes-${CONFIG.brand.toLowerCase()}-${new Date().toLocaleDateString('fr-CA')}.xlsx`,
-    columns: [8, 16, 20, 14, 22, 20, 50, 12, 10, 10, 12, 16, 8, 14].map((width) => ({ width })),
+    columns: [8, 16, 20, 14, 22, 20, 50, 12, 10, 10, 12, 16, 12, 14, 12].map((width) => ({ width })),
   })
 }
