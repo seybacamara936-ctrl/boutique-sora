@@ -31,15 +31,23 @@ async function toPart(url: string) {
   return { inline_data: { mime_type: mime, data: encodeBase64(new Uint8Array(await r.arrayBuffer())) } }
 }
 
-async function gemini(model: string, key: string, parts: unknown[], config: Record<string, unknown>) {
-  const r = await fetch(`${GEMINI}/${model}:generateContent`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-    body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: config }),
-  })
-  const d = await r.json()
-  if (!r.ok) throw new Error(d?.error?.message || `Erreur Gemini ${r.status}`)
-  return d
+// Essaie chaque modèle dans l'ordre : si Google répond « modèle introuvable », on passe au suivant.
+async function gemini(models: string[], key: string, parts: unknown[], config: Record<string, unknown>) {
+  let last = 'Erreur Gemini'
+  for (const model of [...new Set(models.filter(Boolean))]) {
+    const r = await fetch(`${GEMINI}/${model}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: config }),
+    })
+    const d = await r.json().catch(() => ({}))
+    if (r.ok) return d
+    last = d?.error?.message || `Erreur Gemini ${r.status}`
+    const notFound = r.status === 404 || /not found|not supported|unknown model/i.test(last)
+    console.error(`Gemini ${model}: ${r.status} ${last}`)
+    if (!notFound) break
+  }
+  throw new Error(last)
 }
 
 Deno.serve(async (req) => {
@@ -49,8 +57,8 @@ Deno.serve(async (req) => {
   try {
     const KEY = Deno.env.get('GEMINI_API_KEY')
     if (!KEY) return json({ error: 'La cabine d’essayage n’est pas encore configurée.' }, 503)
-    const IMG_MODEL = Deno.env.get('GEMINI_IMAGE_MODEL') || 'gemini-nano-banana-3'
-    const TXT_MODEL = Deno.env.get('GEMINI_TEXT_MODEL') || 'gemini-2.5-flash'
+    const IMG_MODEL = [Deno.env.get('GEMINI_IMAGE_MODEL') || '', 'gemini-3.1-flash-image', 'gemini-2.5-flash-image']
+    const TXT_MODEL = [Deno.env.get('GEMINI_TEXT_MODEL') || '', 'gemini-flash-latest', 'gemini-2.5-flash']
 
     // 1. Qui demande ?
     const jwt = (req.headers.get('Authorization') || '').replace('Bearer ', '')
