@@ -12,6 +12,7 @@ import Favorites from './pages/Favorites'
 import Account from './pages/Account'
 const Admin = lazy(() => import('./pages/Admin'))
 const Product = lazy(() => import('./pages/Product'))
+const Cabine = lazy(() => import('./pages/Cabine'))
 
 // Bloque l'accès au site tant qu'on n'est pas connecté
 function Protected({ admin = false }) {
@@ -35,6 +36,7 @@ function Layout() {
           <NavLink to="/" end>Accueil</NavLink>
           <NavLink to="/looks">Looks</NavLink>
           <NavLink to="/boutique">Boutique</NavLink>
+          <NavLink to="/cabine">Cabine IA</NavLink>
           <NavLink to="/favoris">Favoris</NavLink>
           <NavLink to="/compte">{profile?.full_name?.split(' ')[0] || 'Mon compte'}</NavLink>
           {isAdmin && <NavLink to="/admin" className="adminlink">Admin</NavLink>}
@@ -65,6 +67,7 @@ export default function App() {
                 <Route path="/boutique" element={<Shop />} />
                 <Route path="/produit/:id" element={<Product />} />
                 <Route path="/favoris" element={<Favorites />} />
+                <Route path="/cabine" element={<Cabine />} />
                 <Route path="/compte" element={<Account />} />
                 <Route element={<Protected admin />}>
                   <Route path="/admin" element={<Admin />} />

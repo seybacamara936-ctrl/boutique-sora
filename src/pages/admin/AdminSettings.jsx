@@ -9,6 +9,7 @@ export default function AdminSettings() {
   const [promos, setPromos] = useState([])
   const [online, setOnline] = useState(false)
   const [home, setHome] = useState(null)
+  const [tries, setTries] = useState(null)
   const [z, setZ] = useState({ name: '', fee: '' })
   const [p, setP] = useState({ code: '', percent: 10, max_uses: '', expires_at: '' })
 
@@ -16,6 +17,12 @@ export default function AdminSettings() {
     supabase.from('delivery_zones').select('*').order('position').then(({ data }) => setZones(data || []))
     supabase.from('promo_codes').select('*').order('created_at', { ascending: false }).then(({ data }) => setPromos(data || []))
     supabase.from('shop_settings').select('*').maybeSingle().then(({ data }) => { setOnline(!!data?.online_payment); setHome(data) })
+    const d30 = new Date(Date.now() - 30 * 864e5).toISOString(), d0 = new Date(); d0.setUTCHours(0, 0, 0, 0)
+    supabase.from('tryons').select('status, created_at').gte('created_at', d30).then(({ data }) => setTries({
+      today: (data || []).filter((t) => t.status === 'ok' && new Date(t.created_at) >= d0).length,
+      month: (data || []).filter((t) => t.status === 'ok').length,
+      errors: (data || []).filter((t) => t.status === 'erreur').length,
+    }))
   }
   useEffect(() => { load() }, [])
 
@@ -67,6 +74,21 @@ export default function AdminSettings() {
           <button className="btn">Enregistrer la page d’accueil</button>
         </form>
       )}
+      {home && (
+        <section className="box">
+          <h3>Cabine d’essayage IA</h3>
+          <p className="mute small">Les clients essaient les articles sur un mannequin ou sur leur photo (Google Gemini, environ 20 FCFA par essai). Toi, tu peux tester même quand elle est fermée.</p>
+          <label className="check toggle">
+            <input type="checkbox" checked={!!home.tryon_enabled} onChange={(e) => { setHome({ ...home, tryon_enabled: e.target.checked }); run(supabase.from('shop_settings').update({ tryon_enabled: e.target.checked }).eq('id', 1), e.target.checked ? 'Cabine ouverte aux clients' : 'Cabine fermée') }} />
+            {home.tryon_enabled ? 'Ouverte aux clients' : 'Fermée aux clients'}
+          </label>
+          <label>Essais gratuits par client et par jour
+            <input type="number" min="0" max="50" defaultValue={home.tryon_daily_limit} onBlur={(e) => run(supabase.from('shop_settings').update({ tryon_daily_limit: Math.max(0, Math.min(50, +e.target.value || 0)) }).eq('id', 1), 'Limite mise à jour')} />
+          </label>
+          {tries && <p className="tiny left">Essais réussis : {tries.today} aujourd’hui · {tries.month} sur 30 jours (≈ {fcfa(tries.month * 20)} de coût Gemini) · {tries.errors} échec{tries.errors > 1 ? 's' : ''}</p>}
+        </section>
+      )}
+
       <section className="box">
         <h3>Paiement en ligne (PayDunya)</h3>
         <p className="mute small">Ajoute l’option « Paiement en ligne » (Orange Money, Moov, carte) au moment de commander. Active-le seulement quand tes clés PayDunya sont enregistrées.</p>

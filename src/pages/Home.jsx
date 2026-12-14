@@ -75,6 +75,14 @@ export default function Home() {
           </section>
         )}
 
+        <section className="hsec cabband">
+          <div>
+            <h2>Essaie avant d’acheter.</h2>
+            <p>Choisis des articles ou décris ton style : notre cabine IA te montre le look porté, sur un mannequin ou sur ta propre photo.</p>
+          </div>
+          <Link className="btn" to="/cabine">Ouvrir la cabine IA →</Link>
+        </section>
+
         <section className="hsec">
           <div className="hhead"><h2>Nouveautés</h2><Link to="/boutique">Tout voir →</Link></div>
           <div className="grid">{latest.map((p) => <ProductCard key={p.id} p={p} />)}</div>
