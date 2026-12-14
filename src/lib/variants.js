@@ -51,3 +51,6 @@ export function imagesFor(p, color) {
 }
 
 export const mainImage = (p, color) => imagesFor(p, color)[0] || p.image_url
+
+// Texte « Noir · taille M » (sans « taille » pour les articles en taille unique)
+export const variantLabel = (color, size) => [color, size ? `taille ${size}` : 'taille unique'].filter(Boolean).join(' · ')

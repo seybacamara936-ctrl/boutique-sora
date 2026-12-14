@@ -9,7 +9,7 @@ import AdminCredits from './admin/AdminCredits'
 import AdminExpenses from './admin/AdminExpenses'
 import PaymentModal from './admin/PaymentModal'
 import ProductEditor from './admin/ProductEditor'
-import { colorsOf } from '../lib/variants'
+import { colorsOf, variantLabel } from '../lib/variants'
 import { useShop } from '../context/ShopContext'
 import { STATUS } from '../lib/config'
 import { dateFr } from './Account'
@@ -107,7 +107,7 @@ export default function Admin() {
                 <div><b>n°{o.id} · {o.customer_name}</b> <span className={'chan ' + o.channel}>{o.channel === 'magasin' ? 'Boutique' : 'En ligne'}</span><small>{dateFr(o.created_at)} · {o.phone} · {o.delivery_zone ? o.delivery_zone + ' · ' : ''}{o.address} · {o.payment}</small></div>
                 <div className="right"><strong>{fcfa(o.total)}</strong>{o.paid ? <span className="paid">Payée</span> : o.amount_paid > 0 ? <span className="unpaid">Reste {fcfa(o.total - o.amount_paid)}</span> : <span className="unpaid">Non payée</span>}</div>
               </div>
-              <ul className="order-lines">{o.order_items.map((x) => <li key={x.id}>{x.qty} × {x.name} <span className="mute">· {x.color ? x.color + ' · ' : ''}taille {x.size} · {fcfa(x.unit_price)}</span></li>)}</ul>
+              <ul className="order-lines">{o.order_items.map((x) => <li key={x.id}>{x.qty} × {x.name} <span className="mute">· {variantLabel(x.color, x.size)} · {fcfa(x.unit_price)}</span></li>)}</ul>
               {(o.discount > 0 || o.delivery_fee > 0) && <p className="mute small">Sous-total {fcfa(o.subtotal)}{o.discount > 0 && ` · code ${o.promo_code} -${fcfa(o.discount)}`} · livraison {fcfa(o.delivery_fee)}</p>}
               <div className="order-act">
                 <select value={o.status} onChange={(e) => setStatus(o, e.target.value)} aria-label="Statut">

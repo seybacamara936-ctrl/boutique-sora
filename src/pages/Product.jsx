@@ -102,6 +102,7 @@ export default function Product() {
               <ColorPicker colors={colors} value={color} onChange={pickColor} />
             </>
           )}
+          {sizeList.some((x) => x.size) ? <>
           <div className="sizehead"><span>Taille</span>{SIZE_GUIDE[p.category] && <button className="link" onClick={() => setGuide(!guide)}>{guide ? 'Masquer le guide' : 'Guide des tailles'}</button>}</div>
           <SizePicker sizes={sizeList} value={size} onChange={setSize} />
           {guide && SIZE_GUIDE[p.category] && (
@@ -110,6 +111,7 @@ export default function Product() {
               <tbody>{SIZE_GUIDE[p.category].rows.map((r) => <tr key={r[0]} className={r[0] === size ? 'on' : ''}>{r.map((c, i) => <td key={i}>{c}</td>)}</tr>)}</tbody>
             </table>
           )}
+ </> : <p className="mute small">Taille unique</p>}
           <p className={'stockline ' + (vstock < 1 ? 'bad' : vstock <= 3 ? 'warn' : '')}>
             {out ? 'Épuisé pour le moment' : vstock < 1 ? 'Cette taille est épuisée, choisis-en une autre' : vstock <= 3 ? `Plus que ${vstock} dans cette taille` : 'En stock · livraison à Bamako'}
           </p>

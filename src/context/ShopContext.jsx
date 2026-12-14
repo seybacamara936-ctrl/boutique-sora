@@ -43,7 +43,7 @@ export function ShopProvider({ children }) {
       if (i >= 0) return c.map((x, j) => (j === i ? { ...x, qty: Math.min(20, cap, x.qty + qty) } : x))
       return [...c, { product_id: p.id, variant_id: v?.id ?? null, name: p.name, price: p.price, image_url: mainImage(p, color), size, color, qty: Math.min(qty, cap) }]
     })
-    if (!quiet) toast(`${p.name} ajouté · ${[color, size && 'taille ' + size].filter(Boolean).join(' · ')}`)
+    if (!quiet) toast(`${p.name} ajouté${color || size ? ' · ' + [color, size && 'taille ' + size].filter(Boolean).join(' · ') : ''}`)
   }, [toast])
 
   const setQty = (i, q) =>

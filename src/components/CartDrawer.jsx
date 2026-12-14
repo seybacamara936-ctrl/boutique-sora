@@ -1,3 +1,4 @@
+import { variantLabel } from '../lib/variants'
 import { useEffect, useState } from 'react'
 import { supabase, fcfa, img, errMsg } from '../lib/supabase'
 import { useShop } from '../context/ShopContext'
@@ -7,7 +8,7 @@ import { CONFIG, PAYMENTS, ONLINE } from '../lib/config'
 export const waOrderLink = (order, lines, c) => {
   const msg =
     `Bonjour ${CONFIG.brand} 👋 Voici ma commande n°${order.id} :\n\n` +
-    lines.map((x) => `• ${x.name}${x.color ? ' ' + x.color : ''} — taille ${x.size} — x${x.qty} — ${fcfa(x.price * x.qty)}`).join('\n') +
+    lines.map((x) => `• ${x.name} — ${variantLabel(x.color, x.size)} — x${x.qty} — ${fcfa(x.price * x.qty)}`).join('\n') +
     (order.discount ? `\n\nCode promo ${c.promo} : -${fcfa(order.discount)}` : '') +
     `\nLivraison (${c.zoneName}) : ${order.delivery_fee ? fcfa(order.delivery_fee) : 'offerte'}` +
     `\nTotal : ${fcfa(order.total)}\n\nNom : ${c.name}\nTéléphone : ${c.phone}\nAdresse : ${c.address}\nPaiement : ${c.payment}`
@@ -111,7 +112,7 @@ export default function CartDrawer() {
                   <div className="thumb" style={{ backgroundImage: `url(${img(x.image_url)})` }} />
                   <div>
                     {x.name}
-                    <small>{x.color ? `${x.color} · ` : ''}Taille {x.size} · {fcfa(x.price)}</small>
+                    <small>{variantLabel(x.color, x.size)} · {fcfa(x.price)}</small>
                     <div className="qty">
                       <button onClick={() => setQty(i, x.qty - 1)} aria-label="Moins">−</button>
                       <span>{x.qty}</span>
