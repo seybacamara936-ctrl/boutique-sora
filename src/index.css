@@ -522,7 +522,7 @@ button.link{background:none;border:0;cursor:pointer}
 @media(max-width:760px){.foot{padding:24px 16px 14px}.foot-in{grid-template-columns:1fr;gap:18px}.foot-links{grid-template-columns:1fr 1fr}.foot-wa{width:100%}}
 /* fiche produit : le bouton d'achat reste visible sur téléphone */
 @media(max-width:800px){
-  .pactions{position:sticky;bottom:calc(70px + env(safe-area-inset-bottom));z-index:20;background:var(--bg);padding:8px 0;margin:0 -2px;box-shadow:0 -10px 14px -10px rgba(0,0,0,.12)}
+  .pactions{position:sticky;bottom:calc(61px + env(safe-area-inset-bottom));z-index:20;background:var(--bg);padding:8px 0;margin:0 -2px;box-shadow:0 -10px 14px -10px rgba(0,0,0,.12)}
 }
 @media(max-width:800px) and (min-width:761px){.pactions{bottom:0}}
 /* cœur des favoris : gris tant que l'article n'est pas en favori */
