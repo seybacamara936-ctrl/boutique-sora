@@ -25,9 +25,17 @@ function Protected({ admin = false }) {
   return <Outlet />
 }
 
+// Fiche produit ouverte depuis un lien partagé : visible sans compte
+function Public() {
+  const { loading } = useAuth()
+  if (loading) return <div className="center-load">Chargement…</div>
+  return <Outlet />
+}
+
 function Layout() {
-  const { isAdmin, profile, signOut } = useAuth()
+  const { user, isAdmin, profile, signOut } = useAuth()
   const { count, setCartOpen } = useShop()
+  const loc = useLocation()
   return (
     <div className="shell">
       <header className="top">
@@ -38,17 +46,19 @@ function Layout() {
           <NavLink to="/boutique">Boutique</NavLink>
           <NavLink to="/cabine">Cabine IA</NavLink>
           <NavLink to="/favoris">Favoris</NavLink>
-          <NavLink to="/compte">{profile?.full_name?.split(' ')[0] || 'Mon compte'}</NavLink>
-          {isAdmin && <NavLink to="/admin" className="adminlink">Admin</NavLink>}
-          <button className="bagbtn" onClick={() => setCartOpen(true)} aria-label="Ouvrir le sac">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M5 8h14l-1 13H6L5 8z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></svg>
-            <span>{count}</span>
-          </button>
-          <button className="ghost small out" onClick={signOut}>Déconnexion</button>
+          {user ? <>
+            <NavLink to="/compte">{profile?.full_name?.split(' ')[0] || 'Mon compte'}</NavLink>
+            {isAdmin && <NavLink to="/admin" className="adminlink">Admin</NavLink>}
+            <button className="bagbtn" onClick={() => setCartOpen(true)} aria-label="Ouvrir le sac">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M5 8h14l-1 13H6L5 8z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></svg>
+              <span>{count}</span>
+            </button>
+            <button className="ghost small out" onClick={signOut}>Déconnexion</button>
+          </> : <NavLink to="/connexion" state={{ from: loc.pathname }} className="btn small">Se connecter</NavLink>}
         </nav>
       </header>
       <Suspense fallback={<div className="center-load">Chargement…</div>}><Outlet /></Suspense>
-      <CartDrawer />
+      {user && <CartDrawer />}
     </div>
   )
 }
@@ -60,12 +70,16 @@ export default function App() {
         <ShopProvider>
           <Routes>
             <Route path="/connexion" element={<Login />} />
+            <Route element={<Public />}>
+              <Route element={<Layout />}>
+                <Route path="/produit/:id" element={<Product />} />
+              </Route>
+            </Route>
             <Route element={<Protected />}>
               <Route element={<Layout />}>
                 <Route path="/" element={<Home />} />
                 <Route path="/looks" element={<Looks />} />
                 <Route path="/boutique" element={<Shop />} />
-                <Route path="/produit/:id" element={<Product />} />
                 <Route path="/favoris" element={<Favorites />} />
                 <Route path="/cabine" element={<Cabine />} />
                 <Route path="/compte" element={<Account />} />

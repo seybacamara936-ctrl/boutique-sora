@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react'
 import { supabase } from '../lib/supabase'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from './AuthContext'
 import { variantOf, mainImage } from '../lib/variants'
 
@@ -15,6 +16,8 @@ export function ShopProvider({ children }) {
   const [cartOpen, setCartOpen] = useState(false)
   const [toastMsg, setToastMsg] = useState('')
   const timer = useRef()
+  const navigate = useNavigate()
+  const loc = useLocation()
 
   useEffect(() => {
     try { localStorage.setItem(KEY, JSON.stringify(cart)) } catch { /* stockage indisponible */ }
@@ -33,8 +36,15 @@ export function ShopProvider({ children }) {
     timer.current = setTimeout(() => setToastMsg(''), 2200)
   }, [])
 
+  // Visiteur sans compte : on l'envoie se connecter, puis il revient sur la même page
+  const askLogin = useCallback((m) => {
+    toast(m)
+    navigate('/connexion', { state: { from: loc.pathname } })
+  }, [toast, navigate, loc.pathname])
+
   // Ligne du panier : { product_id, variant_id, name, price, image_url, size, color, qty }
   const addToCart = useCallback((p, size, qty = 1, quiet = false, color = null) => {
+    if (!user) return askLogin('Connecte-toi pour ajouter au sac')
     const v = variantOf(p, color, size)
     if (v && v.stock < 1) return toast('Cette taille est épuisée')
     setCart((c) => {
@@ -44,14 +54,14 @@ export function ShopProvider({ children }) {
       return [...c, { product_id: p.id, variant_id: v?.id ?? null, name: p.name, price: p.price, image_url: mainImage(p, color), size, color, qty: Math.min(qty, cap) }]
     })
     if (!quiet) toast(`${p.name} ajouté${color || size ? ' · ' + [color, size && 'taille ' + size].filter(Boolean).join(' · ') : ''}`)
-  }, [toast])
+  }, [toast, user, askLogin])
 
   const setQty = (i, q) =>
     setCart((c) => (q < 1 ? c.filter((_, j) => j !== i) : c.map((x, j) => (j === i ? { ...x, qty: Math.min(20, q) } : x))))
   const clearCart = () => setCart([])
 
   const toggleFav = async (pid) => {
-    if (!user) return
+    if (!user) return askLogin('Connecte-toi pour garder tes favoris')
     const on = favs.has(pid)
     const next = new Set(favs)
     on ? next.delete(pid) : next.add(pid)
