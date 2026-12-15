@@ -532,6 +532,7 @@ button.link{background:none;border:0;cursor:pointer}
 .reviews{margin-top:40px}
 /* connexion sur téléphone : le mannequin ne cache plus le logo, moins de vide */
 @media(max-width:820px){
+  .login{grid-template-rows:auto 1fr}
   .login-art{height:36vh;min-height:240px}
   .login-figs{height:74%;margin-bottom:4%}
   .login-brand{left:16px;top:18px;font-size:18px}
