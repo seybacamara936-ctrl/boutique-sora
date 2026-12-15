@@ -85,7 +85,7 @@ export default function Admin() {
         ))}
       </div>
 
-      {tab === 'dash' && <AdminDashboard orders={orders} payments={payments} expenses={expenses} costs={costs} products={products} clients={clients} />}
+      {tab === 'dash' && <AdminDashboard orders={orders} payments={payments} expenses={expenses} costs={costs} products={products} clients={clients} onTab={setTab} />}
       {tab === 'pos' && <AdminPOS products={products.filter((p) => p.active)} onDone={load} />}
       {tab === 'credits' && <AdminCredits orders={orders} onChange={load} />}
       {tab === 'expenses' && <AdminExpenses expenses={expenses} onChange={load} />}
