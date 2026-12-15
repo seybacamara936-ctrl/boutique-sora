@@ -53,14 +53,28 @@ label.check input{width:18px;height:18px}
 .shell{min-height:100%;display:flex;flex-direction:column}
 .top{height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 40px;flex:none;gap:16px}
 .logo{font-weight:600;font-size:20px;letter-spacing:.32em;text-decoration:none;white-space:nowrap}
-.top nav{display:flex;gap:22px;align-items:center;font-size:13px}
-.top nav a{text-decoration:none;padding:4px 0;border-bottom:1px solid transparent}
-.top nav a.active{border-bottom-color:var(--ink)}
+.mainnav,.topright{display:flex;gap:22px;align-items:center;font-size:13px}
+.mainnav a,.topright a{text-decoration:none;padding:4px 0;border-bottom:1px solid transparent}
+.mainnav a.active,.acclink.active{border-bottom-color:var(--ink)}
+.topright{gap:16px}
 .adminlink{background:var(--ink);color:#fff!important;padding:4px 10px!important;border-radius:12px;border:0!important}
-.bagbtn{display:flex;align-items:center;gap:6px}.bagbtn svg{width:18px;height:18px}.bagbtn span{font-size:11px;color:var(--mute)}
-.top nav>*{flex:none}
-.top nav a.navlogin{width:auto;min-height:34px;padding:0 16px;border-bottom:0;color:#fff}
-@media(max-width:900px){.top{padding:10px 16px;height:auto;flex-wrap:wrap;row-gap:6px}.top nav{gap:16px;overflow-x:auto;width:100%;padding-bottom:4px}.out{display:none}.looks{height:auto}}
+.bagbtn,.acclink{display:flex;align-items:center;gap:6px}.bagbtn svg,.acclink svg{width:19px;height:19px}.bagbtn span{font-size:11px;color:var(--mute)}
+.topright>*{flex:none}
+.topright a.navlogin{width:auto;min-height:34px;padding:0 16px;border-bottom:0;color:#fff}
+/* menu du bas : téléphone seulement */
+.tabbar{display:none}
+@media(max-width:900px){.top{padding:0 16px;height:56px}.mainnav{gap:16px}.out{display:none}.looks{height:auto}}
+@media(max-width:760px){
+  .mainnav{display:none}
+  .acclink span{display:none}
+  .topright a.navlogin{min-height:32px;padding:0 12px;font-size:12px}
+  .shell{padding-bottom:calc(62px + env(safe-area-inset-bottom))}
+  .tabbar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:40;background:rgba(246,245,241,.96);backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+  .tabbar a{display:grid;justify-items:center;gap:2px;font-size:10.5px;color:var(--mute);text-decoration:none;padding:4px 0;min-height:48px}
+  .tabbar svg{width:22px;height:22px}
+  .tabbar a.active{color:var(--ink);font-weight:500}
+  .toast{bottom:calc(80px + env(safe-area-inset-bottom))}
+}
 @media(max-width:600px){.logo small{display:none}}
 
 /* looks */
@@ -495,3 +509,32 @@ button.link{background:none;border:0;cursor:pointer}
 .cab-admin{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px}
 .cab-admin .check{display:flex;align-items:center;gap:8px}
 .cab-admin .thumb{width:30px;height:40px;flex:none}
+
+/* ===== v6 : pied de page, achat collé en bas, détails ===== */
+.foot{margin-top:auto;border-top:1px solid var(--line);background:var(--card);padding:32px 40px 18px}
+.foot-in{max-width:1240px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:28px;align-items:start}
+.foot .logo{font-size:17px;display:inline-block;margin-bottom:8px}
+.foot p{margin:0;max-width:380px}
+.foot-links{display:grid;gap:8px;font-size:13px}
+.foot-links a{text-decoration:none}.foot-links a:hover{text-decoration:underline}
+.foot-wa{width:auto;padding:0 20px}
+.foot .tiny{margin-top:24px}
+@media(max-width:760px){.foot{padding:24px 16px 14px}.foot-in{grid-template-columns:1fr;gap:18px}.foot-links{grid-template-columns:1fr 1fr}.foot-wa{width:100%}}
+/* fiche produit : le bouton d'achat reste visible sur téléphone */
+@media(max-width:800px){
+  .pactions{position:sticky;bottom:calc(70px + env(safe-area-inset-bottom));z-index:20;background:var(--bg);padding:8px 0;margin:0 -2px;box-shadow:0 -10px 14px -10px rgba(0,0,0,.12)}
+}
+@media(max-width:800px) and (min-width:761px){.pactions{bottom:0}}
+/* cœur des favoris : gris tant que l'article n'est pas en favori */
+.btn.ghost.heartbtn{color:#b9b8b2}.btn.ghost.heartbtn.on{color:var(--bad)}
+/* avis vides : plus compact */
+.reviews .empty{padding:14px 0;text-align:left}
+.reviews{margin-top:40px}
+/* connexion sur téléphone : le mannequin ne cache plus le logo, moins de vide */
+@media(max-width:820px){
+  .login-art{height:36vh;min-height:240px}
+  .login-figs{height:74%;margin-bottom:4%}
+  .login-brand{left:16px;top:18px;font-size:18px}
+  .login-box{align-self:start;padding:28px 0 40px}
+  .login-box h1{font-size:30px}
+}
