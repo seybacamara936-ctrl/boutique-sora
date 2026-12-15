@@ -42,9 +42,10 @@ export default function Product() {
     })
     supabase.from('look_items').select('look:looks(id,name,image_url,active)').eq('product_id', id)
       .then(({ data }) => setLooks((data || []).map((x) => x.look).filter((l) => l?.active)))
-    supabase.rpc('can_review', { p_product: +id }).then(({ data }) => setCanReview(!!data))
+    if (user) supabase.rpc('can_review', { p_product: +id }).then(({ data }) => setCanReview(!!data))
+    else setCanReview(false)
     loadReviews()
-  }, [id])
+  }, [id, user])
 
   if (p === null) return <div className="center-load">Chargement…</div>
   if (p === false) return <main className="page"><div className="empty">Ce produit n’existe plus. <Link to="/boutique">Retour à la boutique</Link></div></main>
@@ -56,7 +57,7 @@ export default function Product() {
   const own = imagesFor(p, color)
   const pics = [...own, ...looks.map((l) => l.image_url)].filter(Boolean)
   const pickColor = (c) => { setColor(c); setSize(defaultSize(p, c)); setView(0) }
-  const mine = reviews.find((r) => r.user_id === user.id)
+  const mine = reviews.find((r) => user && r.user_id === user.id)
   const out = p.stock < 1
   const share = `https://wa.me/?text=` + encodeURIComponent(`Regarde ça chez ${CONFIG.brand} : ${p.name} à ${fcfa(p.price)} ${location.href}`)
 
@@ -117,7 +118,7 @@ export default function Product() {
           </p>
           <div className="pactions">
             <button className="btn" disabled={out || vstock < 1} onClick={() => addToCart(p, size, 1, false, color)}>{out ? 'Épuisé' : 'Ajouter au sac'}</button>
-            <button className={'btn ghost heartbtn' + (favs.has(p.id) ? ' on' : '')} onClick={() => toggleFav(p.id)} aria-label="Favori">♥</button>
+            <button className={'btn ghost heartbtn' + (favs.has(p.id) ? ' on' : '')} onClick={() => toggleFav(p.id)} aria-pressed={favs.has(p.id)} aria-label={favs.has(p.id) ? 'Retirer des favoris' : 'Ajouter aux favoris'} title={favs.has(p.id) ? 'Retirer des favoris' : 'Ajouter aux favoris'}>♥</button>
           </div>
           <Link className="btn ghost" to={`/cabine?p=${p.id}`}>Essayer en cabine IA ✨</Link>
           <a className="btn ghost" href={share} target="_blank" rel="noopener noreferrer">Partager sur WhatsApp</a>

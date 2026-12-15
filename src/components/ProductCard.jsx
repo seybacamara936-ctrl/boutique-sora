@@ -19,7 +19,7 @@ export default function ProductCard({ p }) {
     <article className="card">
       <div className="card-img" style={{ backgroundImage: `url(${img(mainImage(p, color))})` }}>
         <Link to={`/produit/${p.id}`} className="card-link" aria-label={p.name} />
-        <button className={'heart' + (favs.has(p.id) ? ' on' : '')} onClick={() => toggleFav(p.id)} aria-label="Ajouter aux favoris">♥</button>
+        <button className={'heart' + (favs.has(p.id) ? ' on' : '')} onClick={() => toggleFav(p.id)} aria-pressed={favs.has(p.id)} aria-label={favs.has(p.id) ? 'Retirer des favoris' : 'Ajouter aux favoris'} title={favs.has(p.id) ? 'Retirer des favoris' : 'Ajouter aux favoris'}>♥</button>
         {out ? <span className="badge">Épuisé</span> : p.stock <= 5 && <span className="badge warn">Plus que {p.stock}</span>}
       </div>
       <div className="card-body">

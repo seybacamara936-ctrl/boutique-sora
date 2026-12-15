@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { supabase, img } from '../lib/supabase'
 import ProductCard from '../components/ProductCard'
 import { PRODUCT_SELECT } from '../lib/variants'
+import { CATEGORIES } from '../lib/config'
 
 // Page d'accueil : bannière (modifiable dans l'admin), vedettes, looks, nouveautés, catégories
 export default function Home() {
@@ -17,11 +18,14 @@ export default function Home() {
     supabase.from('products').select(PRODUCT_SELECT).eq('active', true).eq('featured', true).order('created_at', { ascending: false }).limit(8)
       .then(({ data }) => setFeatured(data || []))
     supabase.from('products').select(PRODUCT_SELECT).eq('active', true).order('created_at', { ascending: false }).limit(8)
+      .then(({ data }) => setLatest(data || []))
+    // Une tuile par catégorie, cherchée dans tout le catalogue (pas seulement les 8 nouveautés)
+    supabase.from('products').select('category,image_url').eq('active', true).order('created_at', { ascending: false })
       .then(({ data }) => {
-        setLatest(data || [])
         const seen = {}
-        ;(data || []).forEach((p) => { if (!seen[p.category]) seen[p.category] = p.image_url })
-        setCats(Object.entries(seen))
+        ;(data || []).forEach((p) => { if (p.category && !seen[p.category]) seen[p.category] = p.image_url })
+        const rank = (c) => (CATEGORIES.includes(c) ? CATEGORIES.indexOf(c) : CATEGORIES.length)
+        setCats(Object.entries(seen).sort((a, b) => rank(a[0]) - rank(b[0])))
       })
     supabase.from('looks').select('id,name,image_url').eq('active', true).order('position').limit(5)
       .then(({ data }) => setLooks(data || []))
