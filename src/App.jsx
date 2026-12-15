@@ -54,7 +54,7 @@ function Layout() {
               <span>{count}</span>
             </button>
             <button className="ghost small out" onClick={signOut}>Déconnexion</button>
-          </> : <NavLink to="/connexion" state={{ from: loc.pathname }} className="btn small">Se connecter</NavLink>}
+          </> : <NavLink to="/connexion" state={{ from: loc.pathname }} className="btn navlogin">Se connecter</NavLink>}
         </nav>
       </header>
       <Suspense fallback={<div className="center-load">Chargement…</div>}><Outlet /></Suspense>

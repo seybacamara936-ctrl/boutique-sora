@@ -59,6 +59,7 @@ label.check input{width:18px;height:18px}
 .adminlink{background:var(--ink);color:#fff!important;padding:4px 10px!important;border-radius:12px;border:0!important}
 .bagbtn{display:flex;align-items:center;gap:6px}.bagbtn svg{width:18px;height:18px}.bagbtn span{font-size:11px;color:var(--mute)}
 .top nav>*{flex:none}
+.top nav a.navlogin{width:auto;min-height:34px;padding:0 16px;border-bottom:0;color:#fff}
 @media(max-width:900px){.top{padding:10px 16px;height:auto;flex-wrap:wrap;row-gap:6px}.top nav{gap:16px;overflow-x:auto;width:100%;padding-bottom:4px}.out{display:none}.looks{height:auto}}
 @media(max-width:600px){.logo small{display:none}}
 
