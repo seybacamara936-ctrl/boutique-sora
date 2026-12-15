@@ -10,6 +10,7 @@ export default function AdminSettings() {
   const [online, setOnline] = useState(false)
   const [home, setHome] = useState(null)
   const [tries, setTries] = useState(null)
+  const [presets, setPresets] = useState([])
   const [z, setZ] = useState({ name: '', fee: '' })
   const [p, setP] = useState({ code: '', percent: 10, max_uses: '', expires_at: '' })
 
@@ -17,6 +18,7 @@ export default function AdminSettings() {
     supabase.from('delivery_zones').select('*').order('position').then(({ data }) => setZones(data || []))
     supabase.from('promo_codes').select('*').order('created_at', { ascending: false }).then(({ data }) => setPromos(data || []))
     supabase.from('shop_settings').select('*').maybeSingle().then(({ data }) => { setOnline(!!data?.online_payment); setHome(data) })
+    supabase.from('cabine_looks').select('id,titre,image_url,active').order('position').then(({ data }) => setPresets(data || []))
     const d30 = new Date(Date.now() - 30 * 864e5).toISOString(), d0 = new Date(); d0.setUTCHours(0, 0, 0, 0)
     supabase.from('tryons').select('status, created_at').gte('created_at', d30).then(({ data }) => setTries({
       today: (data || []).filter((t) => t.status === 'ok' && new Date(t.created_at) >= d0).length,
@@ -76,8 +78,18 @@ export default function AdminSettings() {
       )}
       {home && (
         <section className="box">
-          <h3>Cabine d’essayage IA</h3>
-          <p className="mute small">Les clients essaient les articles sur un mannequin ou sur leur photo (Google Gemini, environ 20 FCFA par essai). Toi, tu peux tester même quand elle est fermée.</p>
+          <h3>Cabine : looks prêts</h3>
+          <p className="mute small">Ces looks s’affichent dans la cabine. Décoche un look pour le cacher (par exemple si un article n’est plus disponible).</p>
+          <div className="cab-admin">
+            {presets.map((l) => (
+              <label key={l.id} className="check small">
+                <input type="checkbox" checked={l.active} onChange={(e) => { setPresets(presets.map((x) => x.id === l.id ? { ...x, active: e.target.checked } : x)); run(supabase.from('cabine_looks').update({ active: e.target.checked }).eq('id', l.id), e.target.checked ? 'Look affiché' : 'Look masqué') }} />
+                <span className="thumb" style={{ backgroundImage: `url(${img(l.image_url)})` }} />{l.titre}
+              </label>
+            ))}
+          </div>
+          <h3 style={{ marginTop: 18 }}>Essai sur mesure par IA</h3>
+          <p className="mute small">Les clients essaient les articles de leur choix sur un mannequin ou sur leur photo. Il faut un fournisseur d’IA payant : une clé Kling API avec un solde (environ 17 FCFA par essai) ou Google Gemini. Toi, tu peux tester même quand l’essai est fermé.</p>
           <label className="check toggle">
             <input type="checkbox" checked={!!home.tryon_enabled} onChange={(e) => { setHome({ ...home, tryon_enabled: e.target.checked }); run(supabase.from('shop_settings').update({ tryon_enabled: e.target.checked }).eq('id', 1), e.target.checked ? 'Cabine ouverte aux clients' : 'Cabine fermée') }} />
             {home.tryon_enabled ? 'Ouverte aux clients' : 'Fermée aux clients'}
@@ -85,7 +97,7 @@ export default function AdminSettings() {
           <label>Essais gratuits par client et par jour
             <input type="number" min="0" max="50" defaultValue={home.tryon_daily_limit} onBlur={(e) => run(supabase.from('shop_settings').update({ tryon_daily_limit: Math.max(0, Math.min(50, +e.target.value || 0)) }).eq('id', 1), 'Limite mise à jour')} />
           </label>
-          {tries && <p className="tiny left">Essais réussis : {tries.today} aujourd’hui · {tries.month} sur 30 jours (≈ {fcfa(tries.month * 20)} de coût Gemini) · {tries.errors} échec{tries.errors > 1 ? 's' : ''}</p>}
+          {tries && <p className="tiny left">Essais réussis : {tries.today} aujourd’hui · {tries.month} sur 30 jours (≈ {fcfa(tries.month * 20)} de coût IA) · {tries.errors} échec{tries.errors > 1 ? 's' : ''}</p>}
         </section>
       )}
 

@@ -470,3 +470,27 @@ textarea{font:inherit;font-size:16px;border:1px solid var(--line);border-radius:
 .cabband .btn:hover{background:#fff}
 @media(max-width:860px){.cab-grid,.cab-result{grid-template-columns:1fr}.cab-models{grid-template-columns:repeat(5,minmax(0,1fr))}}
 .cab-img img{max-height:82vh;object-fit:contain}
+
+/* ===== v7 : cabine looks prêts ===== */
+.cab-presets{display:grid;gap:16px;margin-bottom:8px}
+.cab-filters{display:grid;gap:12px}
+.cab-search{width:100%;padding:12px 14px;border:1px solid #d6d5cf;border-radius:6px;font:inherit;font-size:14px;background:#fff}
+.cab-models.small{display:flex;gap:8px;overflow-x:auto;padding-bottom:2px}
+.cab-models.small .cab-model{width:52px;flex:none}
+.cab-all{flex:none;width:52px;border:2px solid transparent;border-radius:4px;background:#e4e2db;font-size:12px}
+.cab-all.on{border-color:var(--ink)}
+.cab-looks{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px}
+.cab-look{display:grid;gap:4px;text-align:left}
+.cab-look .ph{aspect-ratio:3/4;background:#eeede8 center/cover;border-radius:4px;border:2px solid transparent;transition:transform .2s}
+.cab-look:hover .ph{transform:translateY(-2px)}
+.cab-look.on .ph{border-color:var(--ink)}
+.cab-look b{font-weight:500;font-size:14px}
+.cab-look small{color:var(--mute);font-size:12px}
+.empty.small{padding:20px 0}
+button.link{background:none;border:0;cursor:pointer}
+.cab-ai-head{margin-top:44px}
+.cab-ai-head h2{font-size:24px}
+@media(max-width:560px){.cab-looks{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}}
+.cab-admin{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px}
+.cab-admin .check{display:flex;align-items:center;gap:8px}
+.cab-admin .thumb{width:30px;height:40px;flex:none}

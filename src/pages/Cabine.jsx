@@ -11,6 +11,34 @@ const IDEAS = [
   'Tenue chic mais simple pour un anniversaire',
   'Un look confortable pour la fac, moins de 40 000 FCFA',
 ]
+// Recherche « décris ton style » sur les looks prêts : mots-clés + budget
+const norm = (t) => (t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+const SYN = {
+  chic: 'chic elegant soiree anniversaire mariage bureau', mariage: 'chic elegant', soiree: 'chic soiree',
+  decontract: 'decontracte week-end fac confortable', cool: 'decontracte', fac: 'fac decontracte confortable',
+  street: 'streetwear street urbain', ete: 'ete plage', plage: 'ete plage', soleil: 'ete', hiver: 'hiver harmattan bonnet',
+  froid: 'hiver harmattan', harmattan: 'hiver harmattan', sport: 'sport decontracte', boulot: 'bureau chic', travail: 'bureau chic',
+  homme: 'homme', garcon: 'homme', femme: 'femme', fille: 'femme', noir: 'noir',
+}
+function searchLooks(q, list, total) {
+  const t = norm(q)
+  const words = t.split(/[^a-z0-9-]+/).filter((w) => w.length > 2)
+  const m = t.replace(/\s|\./g, '').match(/(\d{4,7})/)
+  const budget = m ? +m[1] : Infinity
+  const terms = new Set(words)
+  words.forEach((w) => Object.entries(SYN).forEach(([k, v]) => { if (w.startsWith(k.slice(0, 5))) v.split(' ').forEach((x) => terms.add(x)) }))
+  return list
+    .filter((l) => total(l) <= budget)
+    .map((l) => {
+      const hay = norm(`${l.titre} ${l.description} ${l.tags}`)
+      let sc = 0; terms.forEach((w) => { if (hay.includes(w)) sc++ })
+      return { l, sc }
+    })
+    .filter((x) => x.sc > 0 || !words.length || (budget < Infinity && words.every((w) => /^\d|fcfa|moins|budget|max/.test(w))))
+    .sort((a, b) => b.sc - a.sc || a.l.position - b.l.position)
+    .map((x) => x.l)
+}
+
 const WAIT = ['L’IA prépare la cabine…', 'Elle ajuste les vêtements…', 'Elle soigne les détails…', 'Presque prêt…']
 
 // Réduit la photo du client (max 1024 px) dans le navigateur avant l'envoi
@@ -46,12 +74,21 @@ export default function Cabine() {
   const [err, setErr] = useState('')
   const [result, setResult] = useState(null)
   const resRef = useRef(null)
+  const [presets, setPresets] = useState([])
+  const [fWho, setFWho] = useState(null)
+  const [fWith, setFWith] = useState(() => (params.get('p') ? +params.get('p') : null))
+  const [q, setQ] = useState('')
+  const [open, setOpen] = useState(null)
+  const openRef = useRef(null)
+  useEffect(() => { const id = +params.get('p'); if (id) { setFWith(id); setPicked([id]) } }, [params])
 
   useEffect(() => {
     supabase.from('products').select(PRODUCT_SELECT).eq('active', true).gt('stock', 0).order('created_at', { ascending: false })
       .then(({ data }) => setProducts(data || []))
     supabase.from('looks').select('id,name,image_url').eq('active', true).order('position')
       .then(({ data }) => { setLooks(data || []); setWho((w) => ({ ...w, look: w.look ?? data?.[0]?.id ?? null })) })
+    supabase.from('cabine_looks').select('*').eq('active', true).order('position')
+      .then(({ data }) => setPresets(data || []))
     supabase.from('shop_settings').select('tryon_enabled, tryon_daily_limit').maybeSingle().then(({ data }) => setSettings(data || {}))
     const since = new Date(); since.setUTCHours(0, 0, 0, 0)
     supabase.from('tryons').select('id', { count: 'exact', head: true }).gte('created_at', since.toISOString()).neq('status', 'erreur')
@@ -70,6 +107,19 @@ export default function Cabine() {
   const shown = useMemo(() => products.filter((p) => cat === 'Tout' || p.category === cat), [products, cat])
   const toggle = (id) => setPicked((l) => (l.includes(id) ? l.filter((x) => x !== id) : l.length >= 5 ? (toast('5 articles maximum'), l) : [...l, id]))
   const byId = (id) => products.find((p) => p.id === id)
+
+  const total = (l) => l.product_ids.map(byId).filter(Boolean).reduce((a, p) => a + p.price, 0)
+  const avail = (l) => l.product_ids.some((id) => byId(id))
+  const presetsShown = useMemo(() => {
+    let l = presets.filter(avail).filter((x) => (!fWho || x.look_id === fWho) && (!fWith || x.product_ids.includes(fWith)))
+    if (q.trim().length >= 3) l = searchLooks(q, l, total)
+    return l
+  }, [presets, products, fWho, fWith, q]) // eslint-disable-line react-hooks/exhaustive-deps
+  const showPreset = (l) => {
+    setOpen(l)
+    setTimeout(() => openRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80)
+  }
+  const aiOn = settings && (settings.tryon_enabled || isAdmin)
 
   const onPhoto = async (f) => {
     if (!f) return
@@ -100,14 +150,14 @@ export default function Cabine() {
     setTimeout(() => resRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100)
   }
 
-  const addAll = () => {
-    result.product_ids.map(byId).filter(Boolean).forEach((p) => addToCart(p, defaultSize(p, defaultColor(p)), 1, true, defaultColor(p)))
+  const addAll = (r = result) => {
+    r.product_ids.map(byId).filter(Boolean).forEach((p) => {
+      const want = r.couleurs?.[p.id]
+      const c = want && (p.product_variants || []).some((v) => v.color === want && v.stock > 0) ? want : defaultColor(p)
+      addToCart(p, defaultSize(p, c), 1, true, c)
+    })
     toast('Le look est dans ton sac')
     setTimeout(() => setCartOpen(true), 400)
-  }
-
-  if (settings && !settings.tryon_enabled && !isAdmin) {
-    return <main className="page"><div className="page-head"><h1>Cabine d’essayage</h1></div><div className="empty">La cabine d’essayage ouvre bientôt. En attendant, découvre les <Link to="/looks">looks</Link>.</div></main>
   }
 
   return (
@@ -115,11 +165,69 @@ export default function Cabine() {
       <div className="page-head">
         <div>
           <h1>Cabine d’essayage</h1>
-          <p className="mute">Choisis des articles ou décris ton style : l’IA te montre le résultat porté.</p>
+          <p className="mute">Des looks complets portés par nos mannequins. Choisis-en un, puis ajoute toute la tenue au sac en un clic.</p>
+        </div>
+      </div>
+
+      <section className="box cab-presets">
+        <div className="cab-filters">
+          <input className="cab-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Décris ton style : chic pour un mariage, été, moins de 60 000 FCFA…" aria-label="Décris ton style" />
+          <div className="cab-models small">
+            <button className={'cab-all' + (!fWho ? ' on' : '')} onClick={() => setFWho(null)}>Tous</button>
+            {looks.map((l) => (
+              <button key={l.id} className={'cab-model' + (fWho === l.id ? ' on' : '')} style={{ backgroundImage: `url(${img(l.image_url)})` }}
+                onClick={() => setFWho(fWho === l.id ? null : l.id)} aria-label={`Looks de ${l.name}`} />
+            ))}
+          </div>
+          {fWith && byId(fWith) && (
+            <div className="cab-tray"><button className="cab-chip" onClick={() => setFWith(null)}>
+              <i style={{ backgroundImage: `url(${img(mainImage(byId(fWith), defaultColor(byId(fWith))))})` }} />Avec : {byId(fWith).name} ✕</button></div>
+          )}
+        </div>
+        {presetsShown.length ? (
+          <div className="cab-looks">
+            {presetsShown.map((l) => (
+              <button key={l.id} className={'cab-look' + (open?.id === l.id ? ' on' : '')} onClick={() => showPreset(l)}>
+                <span className="ph" style={{ backgroundImage: `url(${img(l.image_url)})` }} />
+                <b>{l.titre}</b>
+                <small>{l.product_ids.filter((id) => byId(id)).length} articles · {fcfa(total(l))}</small>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="empty small">Aucun look ne correspond. <button className="link" onClick={() => { setQ(''); setFWho(null); setFWith(null) }}>Voir tous les looks</button></div>
+        )}
+      </section>
+
+      {open && (
+        <section className="cab-result" ref={openRef}>
+          <div className="cab-img"><img src={img(open.image_url)} alt={open.titre} /><span className="ai-tag">Visuel créé par IA · aperçu indicatif</span></div>
+          <div className="cab-side">
+            <h2>{open.titre}</h2>
+            {open.description && <p className="desc">{open.description}</p>}
+            {open.product_ids.map(byId).filter(Boolean).map((p) => (
+              <Link key={p.id} to={`/produit/${p.id}`} className="bl">
+                <div className="thumb" style={{ backgroundImage: `url(${img(mainImage(p, open.couleurs?.[p.id] || defaultColor(p)))})` }} />
+                <div>{p.name}<small>{open.couleurs?.[p.id] ? `${p.category} · ${open.couleurs[p.id]}` : p.category}</small></div>
+                <b>{fcfa(p.price)}</b>
+              </Link>
+            ))}
+            <div className="sub">Total du look <b>{fcfa(total(open))}</b></div>
+            <button className="btn" onClick={() => addAll(open)}>Ajouter tout le look au sac →</button>
+            <p className="tiny left">Tu peux changer la taille ou la couleur de chaque article dans ton sac ou sur sa fiche.</p>
+          </div>
+        </section>
+      )}
+
+      {aiOn && <>
+      <div className="page-head cab-ai-head">
+        <div>
+          <h2>Essai sur mesure par IA</h2>
+          <p className="mute">Choisis tes articles ou ta photo : l’IA crée l’image pour toi.</p>
         </div>
         <span className="quota">{isAdmin ? 'Admin · essais illimités' : `${left} essai${left > 1 ? 's' : ''} restant${left > 1 ? 's' : ''} aujourd’hui`}</span>
       </div>
-      {isAdmin && settings && !settings.tryon_enabled && <div className="alert err banner">Cabine fermée aux clients. Toi seul peux la tester. Ouvre-la dans Admin → Réglages.</div>}
+      {isAdmin && !settings.tryon_enabled && <div className="alert err banner">Essai IA visible par toi seul. Il demande un fournisseur d’IA payant (clé Kling API ou Gemini avec solde).</div>}
 
       <div className="cab-grid">
         <section className="box cab-who">
@@ -204,12 +312,13 @@ export default function Cabine() {
               </Link>
             ))}
             <div className="sub">Total du look <b>{fcfa(result.product_ids.map(byId).filter(Boolean).reduce((a, p) => a + p.price, 0))}</b></div>
-            <button className="btn" onClick={addAll}>Ajouter tout le look au sac →</button>
+            <button className="btn" onClick={() => addAll()}>Ajouter tout le look au sac →</button>
             <a className="btn ghost" href={result.image} download="mon-essayage-sora.png">Télécharger l’image</a>
             <button className="btn ghost" onClick={go} disabled={!ready || busy}>Réessayer</button>
           </div>
         </section>
       )}
+      </>}
     </main>
   )
 }

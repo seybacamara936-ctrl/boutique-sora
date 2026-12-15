@@ -82,9 +82,9 @@ export default function Home() {
         <section className="hsec cabband">
           <div>
             <h2>Essaie avant d’acheter.</h2>
-            <p>Choisis des articles ou décris ton style : notre cabine IA te montre le look porté, sur un mannequin ou sur ta propre photo.</p>
+            <p>Des looks complets portés par nos mannequins, avec nos accessoires. Décris ton style, trouve ta tenue et ajoute-la au sac en un clic.</p>
           </div>
-          <Link className="btn" to="/cabine">Ouvrir la cabine IA →</Link>
+          <Link className="btn" to="/cabine">Ouvrir la cabine →</Link>
         </section>
 
         <section className="hsec">

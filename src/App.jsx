@@ -44,7 +44,7 @@ function Layout() {
           <NavLink to="/" end>Accueil</NavLink>
           <NavLink to="/looks">Looks</NavLink>
           <NavLink to="/boutique">Boutique</NavLink>
-          <NavLink to="/cabine">Cabine IA</NavLink>
+          <NavLink to="/cabine">Cabine</NavLink>
           <NavLink to="/favoris">Favoris</NavLink>
           {user ? <>
             <NavLink to="/compte">{profile?.full_name?.split(' ')[0] || 'Mon compte'}</NavLink>

@@ -120,7 +120,7 @@ export default function Product() {
             <button className="btn" disabled={out || vstock < 1} onClick={() => addToCart(p, size, 1, false, color)}>{out ? 'Épuisé' : 'Ajouter au sac'}</button>
             <button className={'btn ghost heartbtn' + (favs.has(p.id) ? ' on' : '')} onClick={() => toggleFav(p.id)} aria-pressed={favs.has(p.id)} aria-label={favs.has(p.id) ? 'Retirer des favoris' : 'Ajouter aux favoris'} title={favs.has(p.id) ? 'Retirer des favoris' : 'Ajouter aux favoris'}>♥</button>
           </div>
-          <Link className="btn ghost" to={`/cabine?p=${p.id}`}>Essayer en cabine IA ✨</Link>
+          <Link className="btn ghost" to={`/cabine?p=${p.id}`}>Voir les looks avec cet article</Link>
           <a className="btn ghost" href={share} target="_blank" rel="noopener noreferrer">Partager sur WhatsApp</a>
         </div>
       </div>
